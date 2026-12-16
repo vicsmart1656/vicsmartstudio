@@ -54,7 +54,7 @@ export function Hero() {
             {popular.map((s) => (
               <Link
                 key={s.slug}
-                href="/#services"
+                href={`/services/${s.slug}`}
                 className="inline-flex items-center gap-1 rounded-full border border-white/35 px-3 py-1 type-label-md text-white focus-ring transition-colors hover:bg-white hover:text-deep-navy"
               >
                 {s.title}

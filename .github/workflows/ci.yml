@@ -8,8 +8,18 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # Placeholder values so `prisma generate` and `next build` can run. CI never
-    # connects to a database and these are not real secrets.
+    # Throwaway Postgres: the build prerenders the service catalogue from the DB.
+    # These are CI-only placeholder credentials, not real secrets.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       BETTER_AUTH_SECRET: ci-only-placeholder-secret-not-used-anywhere
@@ -24,4 +34,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm format:check
+      - run: pnpm exec prisma migrate deploy
+      - run: pnpm db:seed
       - run: pnpm build

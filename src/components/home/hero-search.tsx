@@ -4,9 +4,7 @@ import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 
 /**
- * Fiverr-style service search.
- * TODO(M3): send to `/services?q=` once the catalogue page exists. Until then
- * it takes visitors to the services section on the homepage.
+ * Fiverr-style service search: opens the catalogue filtered by the query.
  */
 export function HeroSearch({ label, placeholder }: { label: string; placeholder: string }) {
   const router = useRouter();
@@ -16,7 +14,8 @@ export function HeroSearch({ label, placeholder }: { label: string; placeholder:
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
-        router.push("/#services");
+        const q = new FormData(e.currentTarget).get("q")?.toString().trim();
+        router.push(q ? `/services?q=${encodeURIComponent(q)}` : "/services");
       }}
       className="flex w-full max-w-xl items-center gap-1.5 rounded-full bg-white p-1.5 shadow-lg focus-within:ring-2 focus-within:ring-dark-primary"
     >

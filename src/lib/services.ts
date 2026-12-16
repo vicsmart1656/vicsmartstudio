@@ -1,0 +1,148 @@
+import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { db } from "@/lib/db";
+import { services as serviceContent, type ServiceIcon } from "@/content/site";
+import type {
+  BillingType,
+  DeliveryUnit,
+  PackageTier,
+  ServiceCategory,
+} from "@/generated/prisma/client";
+
+/** Cache tag for every public service read. Admin edits call `updateTag(SERVICES_TAG)`. */
+export const SERVICES_TAG = "services";
+
+export const categoryLabels: Record<ServiceCategory, string> = {
+  PRODUCTION: "Production",
+  GROWTH_SEO: "Growth & SEO",
+  MANAGEMENT: "Management",
+};
+
+export const tierLabels: Record<PackageTier, string> = {
+  BASIC: "Basic",
+  STANDARD: "Standard",
+  PREMIUM: "Premium",
+};
+
+const tierOrder: PackageTier[] = ["BASIC", "STANDARD", "PREMIUM"];
+
+const categoryIcon: Record<ServiceCategory, ServiceIcon> = {
+  PRODUCTION: "editing",
+  GROWTH_SEO: "seo",
+  MANAGEMENT: "management",
+};
+
+export type PublicPackage = {
+  tier: PackageTier;
+  title: string;
+  description: string;
+  priceCents: number;
+  currency: string;
+  deliveryValue: number;
+  deliveryUnit: DeliveryUnit;
+  revisionLimit: number;
+  deliverables: string[];
+};
+
+export type PublicService = {
+  slug: string;
+  title: string;
+  category: ServiceCategory;
+  tagline: string;
+  summary: string;
+  description: string;
+  billing: BillingType;
+  coverImageUrl: string | null;
+  coverImageAlt: string;
+  icon: ServiceIcon;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  /** Active packages, Basic → Premium. Always at least one (services without one are hidden). */
+  packages: PublicPackage[];
+  faqs: { question: string; answer: string }[];
+  /** Cheapest active package. */
+  from: PublicPackage;
+};
+
+function iconFor(slug: string, category: ServiceCategory): ServiceIcon {
+  return serviceContent.find((s) => s.slug === slug)?.icon ?? categoryIcon[category];
+}
+
+const select = {
+  slug: true,
+  title: true,
+  category: true,
+  tagline: true,
+  summary: true,
+  description: true,
+  billing: true,
+  coverImageUrl: true,
+  coverImageAlt: true,
+  seoTitle: true,
+  seoDescription: true,
+  packages: {
+    where: { isActive: true },
+    select: {
+      tier: true,
+      title: true,
+      description: true,
+      priceCents: true,
+      currency: true,
+      deliveryValue: true,
+      deliveryUnit: true,
+      revisionLimit: true,
+      deliverables: true,
+    },
+  },
+  faqs: { orderBy: { sortOrder: "asc" }, select: { question: true, answer: true } },
+} as const;
+
+type Row = Awaited<ReturnType<typeof findRows>>[number];
+
+function findRows(where: { slug?: string }) {
+  return db.service.findMany({
+    where: { ...where, status: "ACTIVE" },
+    orderBy: [{ sortOrder: "asc" }, { title: "asc" }],
+    select,
+  });
+}
+
+function toPublic(row: Row): PublicService | null {
+  const packages = [...row.packages].sort(
+    (a, b) => tierOrder.indexOf(a.tier) - tierOrder.indexOf(b.tier),
+  );
+  if (packages.length === 0) return null;
+  const from = packages.reduce((min, p) => (p.priceCents < min.priceCents ? p : min));
+  return {
+    ...row,
+    coverImageAlt: row.coverImageAlt ?? `${row.title} cover`,
+    icon: iconFor(row.slug, row.category),
+    packages,
+    from,
+  };
+}
+
+/** Every service a visitor may order (ACTIVE with at least one active package). */
+export async function getPublicServices(): Promise<PublicService[]> {
+  "use cache";
+  cacheTag(SERVICES_TAG);
+  cacheLife("hours");
+  const rows = await findRows({});
+  return rows.map(toPublic).filter((s) => s !== null);
+}
+
+export async function getPublicService(slug: string): Promise<PublicService | null> {
+  "use cache";
+  cacheTag(SERVICES_TAG);
+  cacheLife("hours");
+  const [row] = await findRows({ slug });
+  return row ? toPublic(row) : null;
+}
+
+/** "3-day delivery", "24h delivery", "Monthly". */
+export function deliveryLabel(p: Pick<PublicPackage, "deliveryValue" | "deliveryUnit">) {
+  if (p.deliveryUnit === "MONTHS")
+    return p.deliveryValue === 1 ? "Monthly" : `${p.deliveryValue}-month term`;
+  if (p.deliveryUnit === "HOURS") return `${p.deliveryValue}h delivery`;
+  return `${p.deliveryValue}-day delivery`;
+}

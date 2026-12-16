@@ -169,7 +169,7 @@ export const services: ServiceSummary[] = [
 
 export const primaryNav = [
   { href: "/", label: "Home" },
-  { href: "/#services", label: "Services" },
+  { href: "/services", label: "Services" },
   { href: "/#how-it-works", label: "How It Works" },
 ] as const;
 
@@ -323,7 +323,7 @@ export const footer = {
     "Solo YouTube Automation & channel production studio. Built for creators who value retention, craft, and direct collaboration.",
   navigation: [
     { href: "/", label: "Home" },
-    { href: "/#services", label: "Services" },
+    { href: "/services", label: "Services" },
     { href: "/#how-it-works", label: "How It Works" },
   ],
   /** Required by PRD §5.1.11, not in the design: shown in the footer's bottom bar. */

@@ -62,7 +62,7 @@ export function SiteHeader() {
           <ButtonLink href="/login" variant="ghost">
             Login
           </ButtonLink>
-          <ButtonLink href="/get-started" className="px-6">
+          <ButtonLink href="/signup" className="px-6">
             Get Started
           </ButtonLink>
         </div>
@@ -104,7 +104,7 @@ export function SiteHeader() {
             <ButtonLink href="/login" variant="secondary" className="flex-1 border-outline-variant">
               Login
             </ButtonLink>
-            <ButtonLink href="/get-started" className="flex-1">
+            <ButtonLink href="/signup" className="flex-1">
               Get Started
             </ButtonLink>
           </div>

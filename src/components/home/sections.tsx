@@ -246,11 +246,11 @@ export function FinalCta() {
           <p className="type-body-md text-dark-on-surface-variant">{finalCta.body}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <ButtonLink href="/get-started" className="h-auto px-6 py-3">
+          <ButtonLink href="/signup" className="h-auto px-6 py-3">
             Get Started
           </ButtonLink>
           <ButtonLink
-            href="/#services"
+            href="/services"
             className="h-auto border border-dark-outline-variant bg-transparent px-6 py-3 text-dark-on-surface hover:bg-dark-surface-container-high active:bg-dark-surface-container-high"
           >
             Explore Services

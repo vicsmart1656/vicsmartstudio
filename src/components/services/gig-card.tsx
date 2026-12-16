@@ -1,8 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Clock, Repeat } from "lucide-react";
 import { formatMoney } from "@/lib/format";
 import type { ServiceIcon as ServiceIconName } from "@/content/site";
+import { MediaImage } from "./media-image";
 import { ServiceIcon } from "./service-icon";
 
 /** Plain, serialisable card data (shared by the server grid and the client browser). */
@@ -30,13 +30,12 @@ export function GigCard({ gig, priority = false }: { gig: GigCardData; priority?
     <article className="group relative flex h-full flex-col overflow-hidden rounded-md border border-outline-variant bg-surface-container-lowest transition-[border-color,box-shadow] duration-(--duration-state) ease-out focus-within:border-primary hover:border-outline hover:shadow-md">
       <div className="relative aspect-video overflow-hidden bg-surface-container-low">
         {gig.coverImageUrl ? (
-          <Image
+          <MediaImage
             src={gig.coverImageUrl}
             alt={gig.coverImageAlt}
-            fill
             priority={priority}
             sizes="(min-width: 1280px) 300px, (min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-            className="object-cover transition-transform duration-(--duration-enter) ease-(--ease-standard) group-hover:scale-[1.03]"
+            className="transition-transform duration-(--duration-enter) ease-(--ease-standard) group-hover:scale-[1.03]"
           />
         ) : (
           <div

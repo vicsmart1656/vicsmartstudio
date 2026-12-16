@@ -31,7 +31,16 @@ export default async function ServicesPage() {
     currency: s.from.currency,
     delivery: deliveryLabel(s.packages[0]),
     monthly: s.billing === "MONTHLY",
-    keywords: [s.title, s.tagline, s.summary, categoryLabels[s.category]].join(" ").toLowerCase(),
+    keywords: [
+      s.title,
+      s.tagline,
+      s.summary,
+      categoryLabels[s.category],
+      s.subcategory ?? "",
+      ...s.tags,
+    ]
+      .join(" ")
+      .toLowerCase(),
   }));
 
   const categories = (Object.keys(categoryLabels) as (keyof typeof categoryLabels)[])

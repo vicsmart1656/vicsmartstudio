@@ -3,22 +3,22 @@ import { Suspense } from "react";
 import { requireAdmin } from "@/lib/session";
 import { blankService } from "../data";
 import { EditorHeader } from "../editor-header";
-import { ServiceEditor } from "../service-editor";
+import { ServiceWizard } from "../wizard/service-wizard";
 
 export const metadata: Metadata = { title: "New service · Studio" };
 
 export default function NewServicePage() {
   return (
     <div className="flex flex-col gap-6">
-      <EditorHeader title="New service" />
+      <EditorHeader title="Create a new service" status="DRAFT" />
       <Suspense fallback={<p className="type-body-md text-on-surface-variant">Loading…</p>}>
-        <Editor />
+        <Wizard />
       </Suspense>
     </div>
   );
 }
 
-async function Editor() {
+async function Wizard() {
   await requireAdmin();
-  return <ServiceEditor initial={blankService()} publicUrl={null} />;
+  return <ServiceWizard initial={blankService()} initialStep="overview" publicUrl={null} />;
 }

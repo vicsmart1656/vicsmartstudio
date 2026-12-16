@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronDown, ChevronRight, House } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, House, Minus } from "lucide-react";
 import { PackagePanel, type PanelPackage } from "@/components/services/package-panel";
-import { ServiceIcon } from "@/components/services/service-icon";
+import { ServiceGallery } from "@/components/services/service-gallery";
 import { formatMoney } from "@/lib/format";
 import {
   categoryLabels,
@@ -25,7 +24,8 @@ export async function generateMetadata({
 }: PageProps<"/services/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const service = await getPublicService(slug);
-  if (!service) return { title: "Service not found" };
+  // Runs before streaming starts, so a missing/unpublished service gets a real 404 status.
+  if (!service) notFound();
   return {
     title: service.seoTitle ?? service.title,
     description: service.seoDescription ?? service.summary,
@@ -112,7 +112,10 @@ async function ServiceContent({ params }: Pick<PageProps<"/services/[slug]">, "p
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
           <div className="flex flex-col gap-8 lg:col-span-8">
             <header className="flex flex-col gap-3">
-              <p className="type-label-md text-primary">{categoryLabels[service.category]}</p>
+              <p className="type-label-md text-primary">
+                {categoryLabels[service.category]}
+                {service.subcategory && ` · ${service.subcategory}`}
+              </p>
               <h1 className="type-headline-lg text-balance text-on-surface">{service.title}</h1>
               <p className="type-body-lg text-on-surface-variant">{service.tagline}</p>
               <p className="flex items-center gap-2 type-label-lg text-on-surface">
@@ -126,27 +129,21 @@ async function ServiceContent({ params }: Pick<PageProps<"/services/[slug]">, "p
               </p>
             </header>
 
-            <div className="relative aspect-video overflow-hidden rounded-md border border-outline-variant bg-deep-navy">
-              {service.coverImageUrl ? (
-                <Image
-                  src={service.coverImageUrl}
-                  alt={service.coverImageAlt}
-                  fill
-                  priority
-                  sizes="(min-width: 1280px) 800px, (min-width: 1024px) 66vw, 100vw"
-                  className="object-cover"
-                />
-              ) : (
-                <div
-                  aria-hidden
-                  className="absolute inset-0 grid place-items-center bg-[radial-gradient(circle_at_30%_20%,var(--color-dark-surface-container-high),var(--color-deep-navy)_70%)] text-dark-primary"
-                >
-                  <span className="grid size-20 place-items-center rounded-lg border border-dark-outline-variant bg-dark-surface-container">
-                    <ServiceIcon name={service.icon} className="size-9" strokeWidth={1.5} />
-                  </span>
-                </div>
-              )}
-            </div>
+            <ServiceGallery
+              icon={service.icon}
+              items={[
+                ...(service.coverImageUrl
+                  ? [
+                      {
+                        kind: "IMAGE" as const,
+                        url: service.coverImageUrl,
+                        alt: service.coverImageAlt,
+                      },
+                    ]
+                  : []),
+                ...service.media,
+              ]}
+            />
 
             {/* On small screens the package panel sits right after the cover. */}
             <div className="lg:hidden">
@@ -163,6 +160,99 @@ async function ServiceContent({ params }: Pick<PageProps<"/services/[slug]">, "p
                 </p>
               ))}
             </section>
+
+            {service.packages.length > 1 && (
+              <section aria-labelledby="compare-title" className="flex flex-col gap-3">
+                <h2 id="compare-title" className="type-headline-sm text-on-surface">
+                  Compare packages
+                </h2>
+                <div className="overflow-x-auto rounded-md border border-outline-variant bg-surface-container-lowest">
+                  <table className="w-full min-w-[560px] text-left">
+                    <thead className="bg-surface-container-low">
+                      <tr>
+                        <th
+                          scope="col"
+                          className="w-2/5 px-4 py-3 type-label-lg text-on-surface-variant"
+                        >
+                          <span className="sr-only">Feature</span>
+                        </th>
+                        {packages.map((p) => (
+                          <th
+                            key={p.tier}
+                            scope="col"
+                            className="border-l border-outline-variant px-4 py-3 align-top"
+                          >
+                            <span className="block type-label-md text-on-surface-variant uppercase">
+                              {p.tierLabel}
+                            </span>
+                            <span className="block type-title-md text-on-surface">{p.price}</span>
+                            <span className="block type-body-sm text-on-surface-variant">
+                              {p.title}
+                            </span>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-outline-variant">
+                      {service.features.map((f) => (
+                        <tr key={f.label}>
+                          <th
+                            scope="row"
+                            className="px-4 py-3 type-body-sm font-normal text-on-surface"
+                          >
+                            {f.label}
+                          </th>
+                          {service.packages.map((p) => (
+                            <td key={p.tier} className="border-l border-outline-variant px-4 py-3">
+                              {f.tiers.includes(p.tier) ? (
+                                <Check aria-label="Included" className="size-4.5 text-success" />
+                              ) : (
+                                <Minus
+                                  aria-label="Not included"
+                                  className="size-4.5 text-outline-variant"
+                                />
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                      <tr>
+                        <th
+                          scope="row"
+                          className="px-4 py-3 type-body-sm font-normal text-on-surface"
+                        >
+                          Delivery
+                        </th>
+                        {packages.map((p) => (
+                          <td
+                            key={p.tier}
+                            className="border-l border-outline-variant px-4 py-3 type-body-sm text-on-surface"
+                          >
+                            {p.delivery}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <th
+                          scope="row"
+                          className="px-4 py-3 type-body-sm font-normal text-on-surface"
+                        >
+                          Revisions
+                        </th>
+                        {packages.map((p) => (
+                          <td
+                            key={p.tier}
+                            className="border-l border-outline-variant px-4 py-3 type-body-sm text-on-surface"
+                          >
+                            {p.revisions}
+                          </td>
+                        ))}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
 
             {service.faqs.length > 0 && (
               <section aria-labelledby="faq-title" className="flex flex-col gap-3">

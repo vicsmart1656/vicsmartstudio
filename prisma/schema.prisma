@@ -180,12 +180,19 @@ model Service {
   featured       Boolean         @default(false)
   seoTitle       String?
   seoDescription String?
+  /// Optional finer grouping inside the category, e.g. "Video Editing".
+  subcategory    String?
+  /// Up to 5 lowercase search keywords (gig-style tags).
+  tags           String[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
-  packages ServicePackage[]
-  faqs     ServiceFaq[]
-  orders   Order[]
+  packages     ServicePackage[]
+  faqs         ServiceFaq[]
+  features     ServiceFeature[]
+  requirements ServiceRequirement[]
+  media        ServiceMedia[]
+  orders       Order[]
 
   @@index([status, sortOrder])
   @@map("services")
@@ -313,4 +320,56 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([actorId, createdAt])
   @@map("audit_logs")
+}
+
+/// A "what's included" row in the package comparison, ticked per tier.
+model ServiceFeature {
+  id        String        @id @default(cuid())
+  serviceId String
+  service   Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  label     String
+  tiers     PackageTier[]
+  sortOrder Int           @default(0)
+
+  @@index([serviceId, sortOrder])
+  @@map("service_features")
+}
+
+enum RequirementType {
+  TEXT
+  MULTIPLE_CHOICE
+}
+
+/// A question the client answers when ordering (used by checkout, M4).
+model ServiceRequirement {
+  id        String          @id @default(cuid())
+  serviceId String
+  service   Service         @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  question  String
+  type      RequirementType @default(TEXT)
+  options   String[]
+  required  Boolean         @default(true)
+  sortOrder Int             @default(0)
+
+  @@index([serviceId, sortOrder])
+  @@map("service_requirements")
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+/// Gallery item shown on the service page (cover stays on Service.coverImageUrl).
+model ServiceMedia {
+  id        String    @id @default(cuid())
+  serviceId String
+  service   Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  kind      MediaKind
+  url       String
+  alt       String    @default("")
+  sortOrder Int       @default(0)
+
+  @@index([serviceId, sortOrder])
+  @@map("service_media")
 }

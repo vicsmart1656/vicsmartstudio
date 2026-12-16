@@ -57,6 +57,11 @@ export type PublicService = {
   icon: ServiceIcon;
   seoTitle: string | null;
   seoDescription: string | null;
+  subcategory: string | null;
+  tags: string[];
+  /** "What's included" comparison rows, each ticked for the tiers that get it. */
+  features: { label: string; tiers: PackageTier[] }[];
+  media: { kind: "IMAGE" | "VIDEO"; url: string; alt: string }[];
   /** Active packages, Basic → Premium. Always at least one (services without one are hidden). */
   packages: PublicPackage[];
   faqs: { question: string; answer: string }[];
@@ -80,6 +85,10 @@ const select = {
   coverImageAlt: true,
   seoTitle: true,
   seoDescription: true,
+  subcategory: true,
+  tags: true,
+  features: { orderBy: { sortOrder: "asc" }, select: { label: true, tiers: true } },
+  media: { orderBy: { sortOrder: "asc" }, select: { kind: true, url: true, alt: true } },
   packages: {
     where: { isActive: true },
     select: {

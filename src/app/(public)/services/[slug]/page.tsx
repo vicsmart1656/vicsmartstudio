@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Check, ChevronDown, ChevronRight, House, Minus } from "lucide-react";
 import { PackagePanel, type PanelPackage } from "@/components/services/package-panel";
 import { ServiceGallery } from "@/components/services/service-gallery";
+import { ServiceViewTracker } from "@/components/services/service-tracker";
 import { formatMoney } from "@/lib/format";
 import {
   categoryLabels,
@@ -80,6 +81,7 @@ async function ServiceContent({ params }: Pick<PageProps<"/services/[slug]">, "p
 
   return (
     <div className="bg-surface py-8 lg:py-12">
+      <ServiceViewTracker slug={service.slug} />
       <div className="page-container flex flex-col gap-6">
         <nav aria-label="Breadcrumb">
           <ol className="flex flex-wrap items-center gap-1.5 type-body-sm text-on-surface-variant">
@@ -147,7 +149,7 @@ async function ServiceContent({ params }: Pick<PageProps<"/services/[slug]">, "p
 
             {/* On small screens the package panel sits right after the cover. */}
             <div className="lg:hidden">
-              <PackagePanel packages={packages} orderingOpen={false} />
+              <PackagePanel slug={service.slug} packages={packages} />
             </div>
 
             <section aria-labelledby="about-title" className="flex flex-col gap-3">
@@ -279,7 +281,7 @@ async function ServiceContent({ params }: Pick<PageProps<"/services/[slug]">, "p
 
           <aside className="hidden lg:col-span-4 lg:block">
             <div className="sticky top-24">
-              <PackagePanel packages={packages} orderingOpen={false} />
+              <PackagePanel slug={service.slug} packages={packages} />
             </div>
           </aside>
         </div>

@@ -1,8 +1,10 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import Link from "next/link";
 import { ArrowRight, Check, Clock, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { trackService } from "./service-tracker";
 
 export type PanelPackage = {
   tier: string;
@@ -18,15 +20,9 @@ export type PanelPackage = {
 /**
  * Package selector (design: tabs Basic / Standard / Premium). Shows only the
  * tiers that exist; with a single package the tab bar is omitted.
- * Ordering opens with checkout (M4): until then the CTA is disabled.
+ * "Continue" opens checkout for the selected tier and counts as a click stat.
  */
-export function PackagePanel({
-  packages,
-  orderingOpen,
-}: {
-  packages: PanelPackage[];
-  orderingOpen: boolean;
-}) {
+export function PackagePanel({ slug, packages }: { slug: string; packages: PanelPackage[] }) {
   const [active, setActive] = useState(0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
@@ -128,20 +124,14 @@ export function PackagePanel({
           </ul>
         )}
 
-        <button
-          type="button"
-          disabled={!orderingOpen}
-          aria-describedby={orderingOpen ? undefined : `${id}-soon`}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-base bg-deep-navy type-label-lg text-white focus-ring transition-colors hover:bg-on-surface disabled:cursor-not-allowed disabled:opacity-60"
+        <Link
+          href={`/portal/checkout/${slug}?tier=${pkg.tier.toLowerCase()}`}
+          onClick={() => trackService(slug, "click")}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-base bg-deep-navy type-label-lg text-white focus-ring transition-colors hover:bg-on-surface"
         >
           Continue ({pkg.price})
           <ArrowRight aria-hidden className="size-4" />
-        </button>
-        {!orderingOpen && (
-          <p id={`${id}-soon`} className="-mt-2 text-center type-body-sm text-on-surface-variant">
-            Online ordering opens soon.
-          </p>
-        )}
+        </Link>
       </div>
     </section>
   );

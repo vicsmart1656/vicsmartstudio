@@ -184,6 +184,10 @@ model Service {
   subcategory    String?
   /// Up to 5 lowercase search keywords (gig-style tags).
   tags           String[]
+  /// Service page opens by visitors (one per browser tab session).
+  viewCount      Int             @default(0)
+  /// "Continue" (start an order) clicks on the service page.
+  clickCount     Int             @default(0)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
@@ -280,7 +284,8 @@ model Order {
   updatedAt        DateTime        @updatedAt
   completedAt      DateTime?
 
-  events OrderEvent[]
+  events   OrderEvent[]
+  payments Payment[]
 
   @@index([clientId, status])
   @@index([status, dueAt])
@@ -372,4 +377,42 @@ model ServiceMedia {
 
   @@index([serviceId, sortOrder])
   @@map("service_media")
+}
+
+enum PaymentProvider {
+  PAYSTACK
+  /// Local development only: simulated checkout when Paystack keys are absent.
+  DEV_SIMULATED
+}
+
+/// One checkout attempt for an order. The order's paymentStatus mirrors the latest successful one.
+model Payment {
+  id              String          @id @default(cuid())
+  orderId         String
+  order           Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  provider        PaymentProvider
+  /// Paystack transaction reference we generate (vs_...), or sim_... in dev.
+  providerRef     String          @unique
+  /// Paystack's numeric transaction id, once paid.
+  transactionId   String?
+  amountCents     Int
+  currency        String          @db.Char(3)
+  status          PaymentStatus   @default(PENDING)
+  /// How the client paid (card, bank, ussd, bank_transfer, mobile_money...).
+  channel         String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([orderId])
+  @@map("payments")
+}
+
+/// Processed webhook events, so a retried delivery is never applied twice.
+model WebhookEvent {
+  id          String   @id
+  provider    String
+  type        String
+  processedAt DateTime @default(now())
+
+  @@map("webhook_events")
 }

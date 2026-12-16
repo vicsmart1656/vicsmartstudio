@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, LayoutGrid } from "lucide-react";
+import { ArrowRight, LayoutGrid, ShoppingBag } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 
@@ -17,8 +17,27 @@ export default function AdminDashboardPage() {
 
 async function Dashboard() {
   const { user } = await requireAdmin();
-  const counts = await db.service.groupBy({ by: ["status"], _count: true });
+  const [counts, orderCounts] = await Promise.all([
+    db.service.groupBy({ by: ["status"], _count: true }),
+    db.order.groupBy({ by: ["status"], _count: true }),
+  ]);
   const count = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
+  const orders = (...s: string[]) =>
+    orderCounts.filter((c) => s.includes(c.status)).reduce((n, c) => n + c._count, 0);
+  const cards = [
+    {
+      href: "/admin/orders",
+      icon: ShoppingBag,
+      title: "Orders",
+      line: `${orders("IN_PROGRESS", "REVISION_REQUESTED", "NEEDS_INFORMATION")} to deliver · ${orders("AWAITING_APPROVAL")} with clients · ${orders("COMPLETED")} completed`,
+    },
+    {
+      href: "/admin/services",
+      icon: LayoutGrid,
+      title: "Services",
+      line: `${count("ACTIVE")} active · ${count("DRAFT")} draft · ${count("PAUSED")} paused`,
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-6">
@@ -27,28 +46,32 @@ async function Dashboard() {
           Welcome back, {user.name.split(" ")[0]}
         </h1>
         <p className="type-body-md text-on-surface-variant">
-          Orders, messages and earnings will appear here as those parts of the studio go live.
+          Messages and earnings will appear here as those parts of the studio go live.
         </p>
       </header>
 
-      <Link
-        href="/admin/services"
-        className="group flex max-w-xl items-center gap-4 rounded-md border border-outline-variant bg-surface-container-lowest p-5 focus-ring transition-colors hover:border-primary"
-      >
-        <span className="grid size-11 place-items-center rounded-md bg-primary-container/40 text-primary">
-          <LayoutGrid aria-hidden className="size-5" />
-        </span>
-        <span className="flex flex-1 flex-col">
-          <span className="type-title-md text-on-surface">Services</span>
-          <span className="type-body-sm text-on-surface-variant">
-            {count("ACTIVE")} active · {count("DRAFT")} draft · {count("PAUSED")} paused
-          </span>
-        </span>
-        <ArrowRight
-          aria-hidden
-          className="size-5 text-on-surface-variant transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-        />
-      </Link>
+      <ul className="grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2">
+        {cards.map(({ href, icon: Icon, title, line }) => (
+          <li key={href}>
+            <Link
+              href={href}
+              className="group flex items-center gap-4 rounded-md border border-outline-variant bg-surface-container-lowest p-5 focus-ring transition-colors hover:border-primary"
+            >
+              <span className="grid size-11 place-items-center rounded-md bg-primary-container/40 text-primary">
+                <Icon aria-hidden className="size-5" />
+              </span>
+              <span className="flex flex-1 flex-col">
+                <span className="type-title-md text-on-surface">{title}</span>
+                <span className="type-body-sm text-on-surface-variant">{line}</span>
+              </span>
+              <ArrowRight
+                aria-hidden
+                className="size-5 text-on-surface-variant transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

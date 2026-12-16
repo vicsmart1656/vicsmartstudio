@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
 import { STATUSES } from "@/lib/service-schema";
-import { categoryLabels, deliveryLabel } from "@/lib/services";
+import { deliveryLabel } from "@/lib/services";
 import { requireAdmin } from "@/lib/session";
 import { services as serviceContent } from "@/content/site";
 
@@ -64,7 +64,12 @@ async function ServiceTable({
       orderBy: [{ sortOrder: "asc" }, { title: "asc" }],
       include: {
         packages: { where: { isActive: true } },
-        _count: { select: { orders: true } },
+        // Paid orders only: unpaid checkouts are not real orders yet.
+        _count: {
+          select: {
+            orders: { where: { paymentStatus: { in: ["PAID", "PARTIALLY_REFUNDED"] } } },
+          },
+        },
       },
     }),
   ]);
@@ -115,11 +120,11 @@ async function ServiceTable({
                 <th scope="col" className="px-5 py-3 font-semibold">
                   Service
                 </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Category
+                <th scope="col" className="px-4 py-3 text-right font-semibold">
+                  Views
                 </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Packages
+                <th scope="col" className="px-4 py-3 text-right font-semibold">
+                  Clicks
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-semibold">
                   Orders
@@ -163,14 +168,14 @@ async function ServiceTable({
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-4 type-body-sm text-on-surface-variant">
-                      {categoryLabels[s.category]}
-                    </td>
-                    <td className="px-4 py-4 type-body-sm text-on-surface">
-                      {s.packages.length} of 3
+                    <td className="px-4 py-4 text-right type-mono-sm text-on-surface tabular-nums">
+                      {s.viewCount.toLocaleString("en-US")}
                     </td>
                     <td className="px-4 py-4 text-right type-mono-sm text-on-surface tabular-nums">
-                      {s._count.orders}
+                      {s.clickCount.toLocaleString("en-US")}
+                    </td>
+                    <td className="px-4 py-4 text-right type-mono-sm text-on-surface tabular-nums">
+                      {s._count.orders.toLocaleString("en-US")}
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center justify-end gap-3">

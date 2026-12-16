@@ -155,3 +155,11 @@ export function deliveryLabel(p: Pick<PublicPackage, "deliveryValue" | "delivery
   if (p.deliveryUnit === "HOURS") return `${p.deliveryValue}h delivery`;
   return `${p.deliveryValue}-day delivery`;
 }
+
+/** "Basic" or "Basic · Starter cut": skips the title when it only repeats the tier. */
+export function packageLabel(tier: keyof typeof tierLabels, title: string) {
+  const t = title.trim();
+  return !t || t.toLowerCase() === tierLabels[tier].toLowerCase()
+    ? tierLabels[tier]
+    : `${tierLabels[tier]} · ${t}`;
+}

@@ -8,3 +8,13 @@ export function formatMoney(cents: number, currency = "USD", locale = "en-US") {
     maximumFractionDigits: whole ? 0 : 2,
   }).format(cents / 100);
 }
+
+/** "16 Dec 2026" (date only) or "16 Dec 2026, 14:05" with time. */
+export function formatDate(date: Date, withTime = false, locale = "en-GB") {
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    ...(withTime && { hour: "2-digit", minute: "2-digit" }),
+  }).format(date);
+}

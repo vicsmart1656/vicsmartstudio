@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -31,7 +32,32 @@ export async function generateMetadata({
   };
 }
 
-export default async function ServicePage({ params }: PageProps<"/services/[slug]">) {
+export default function ServicePage({ params }: PageProps<"/services/[slug]">) {
+  // Services created after the build render on first request: stream behind a skeleton.
+  return (
+    <Suspense fallback={<ServiceSkeleton />}>
+      <ServiceContent params={params} />
+    </Suspense>
+  );
+}
+
+function ServiceSkeleton() {
+  return (
+    <div className="bg-surface py-8 lg:py-12" aria-busy="true">
+      <div className="page-container grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="flex flex-col gap-4 lg:col-span-8">
+          <div className="h-4 w-48 animate-pulse rounded-sm bg-surface-container" />
+          <div className="h-10 w-3/4 animate-pulse rounded-sm bg-surface-container" />
+          <div className="aspect-video w-full animate-pulse rounded-md bg-surface-container" />
+        </div>
+        <div className="h-72 animate-pulse rounded-md bg-surface-container lg:col-span-4" />
+      </div>
+      <span className="sr-only">Loading service…</span>
+    </div>
+  );
+}
+
+async function ServiceContent({ params }: Pick<PageProps<"/services/[slug]">, "params">) {
   const { slug } = await params;
   const service = await getPublicService(slug);
   if (!service) notFound();

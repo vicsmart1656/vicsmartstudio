@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VicSmart — Dashboard</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+      /** @type {import('tailwindcss').Config} */
+      globalThis.tailwind = globalThis.tailwind || {};
+      globalThis.tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "electric-blue": "#1D4ED8",
+              "deep-navy": "#0B1326",
+              success: "#15803D",
+              "on-success": "#FFFFFF",
+              "success-container": "#DCFCE7",
+              "on-success-container": "#14532D",
+              warning: "#B45309",
+              "on-warning": "#FFFFFF",
+              "warning-container": "#FEF3C7",
+              "on-warning-container": "#78350F",
+              "light-primary": "#0037B0",
+              "light-on-primary": "#FFFFFF",
+              "light-primary-container": "#1D4ED8",
+              "light-on-primary-container": "#FFFFFF",
+              "light-secondary": "#4D5B94",
+              "light-on-secondary": "#FFFFFF",
+              "light-secondary-container": "#DCE1FF",
+              "light-on-secondary-container": "#1D2C63",
+              "light-tertiary": "#7F2500",
+              "light-on-tertiary": "#FFFFFF",
+              "light-tertiary-container": "#FFDBCF",
+              "light-on-tertiary-container": "#5C1900",
+              "light-error": "#BA1A1A",
+              "light-on-error": "#FFFFFF",
+              "light-error-container": "#FFDAD6",
+              "light-on-error-container": "#93000A",
+              "light-background": "#FAF8FF",
+              "light-on-background": "#131B2E",
+              "light-surface": "#FAF8FF",
+              "light-surface-dim": "#D2D9F4",
+              "light-surface-bright": "#FAF8FF",
+              "light-surface-container-lowest": "#FFFFFF",
+              "light-surface-container-low": "#F2F3FF",
+              "light-surface-container": "#EAEDFF",
+              "light-surface-container-high": "#E2E7FF",
+              "light-surface-container-highest": "#DAE2FD",
+              "light-on-surface": "#131B2E",
+              "light-surface-variant": "#E0E1F4",
+              "light-on-surface-variant": "#434655",
+              "light-outline": "#747686",
+              "light-outline-variant": "#C4C5D7",
+              "light-inverse-surface": "#131B2E",
+              "light-inverse-on-surface": "#EEF0FF",
+              "light-inverse-primary": "#B7C4FF",
+              "dark-primary": "#B7C4FF",
+              "dark-on-primary": "#002682",
+              "dark-primary-container": "#1D4ED8",
+              "dark-on-primary-container": "#FFFFFF",
+              "dark-secondary": "#B7C4FF",
+              "dark-on-secondary": "#1D2C63",
+              "dark-secondary-container": "#35437B",
+              "dark-on-secondary-container": "#DCE1FF",
+              "dark-tertiary": "#FFB59C",
+              "dark-on-tertiary": "#5C1900",
+              "dark-tertiary-container": "#832700",
+              "dark-on-tertiary-container": "#FFDBCF",
+              "dark-error": "#FFB4AB",
+              "dark-on-error": "#690005",
+              "dark-error-container": "#93000A",
+              "dark-on-error-container": "#FFDAD6",
+              "dark-background": "#0B1326",
+              "dark-on-background": "#DAE2FD",
+              "dark-surface": "#0B1326",
+              "dark-surface-dim": "#0B1326",
+              "dark-surface-bright": "#31394D",
+              "dark-surface-container-lowest": "#060E20",
+              "dark-surface-container-low": "#131B2E",
+              "dark-surface-container": "#171F33",
+              "dark-surface-container-high": "#222A3D",
+              "dark-surface-container-highest": "#2D3449",
+              "dark-on-surface": "#DAE2FD",
+              "dark-surface-variant": "#434655",
+              "dark-on-surface-variant": "#C4C5D7",
+              "dark-outline": "#8E90A0",
+              "dark-outline-variant": "#434655",
+              "dark-inverse-surface": "#DAE2FD",
+              "dark-inverse-on-surface": "#131B2E",
+              "dark-inverse-primary": "#2151DA",
+            },
+            borderRadius: {
+              sm: "4px",
+              DEFAULT: "8px",
+              md: "12px",
+              lg: "16px",
+              xl: "24px",
+              full: "9999px",
+            },
+            spacing: {
+              "gutter-xs": "4px",
+              "gutter-sm": "8px",
+              "gutter-md": "16px",
+              "gutter-lg": "24px",
+              "gutter-xl": "32px",
+              "gutter-2xl": "48px",
+              section: "80px",
+              "page-margin": "24px",
+            },
+            fontFamily: {
+              display: ['"Manrope"', "sans-serif"],
+              headline: ['"Manrope"', "sans-serif"],
+              title: ['"Instrument Sans"', "sans-serif"],
+              body: ['"Instrument Sans"', "sans-serif"],
+              label: ['"Instrument Sans"', "sans-serif"],
+              mono: ['"Red Hat Mono"', "monospace"],
+            },
+            fontSize: {
+              "display-lg": [
+                "56px",
+                { lineHeight: "62px", letterSpacing: "-1.2px", fontWeight: "800" },
+              ],
+              "display-lg-mobile": [
+                "32px",
+                { lineHeight: "38px", letterSpacing: "-0.6px", fontWeight: "800" },
+              ],
+              "display-md": [
+                "44px",
+                { lineHeight: "50px", letterSpacing: "-0.8px", fontWeight: "700" },
+              ],
+              "display-md-mobile": [
+                "28px",
+                { lineHeight: "34px", letterSpacing: "-0.4px", fontWeight: "700" },
+              ],
+              "headline-lg": [
+                "36px",
+                { lineHeight: "42px", letterSpacing: "-0.6px", fontWeight: "700" },
+              ],
+              "headline-lg-mobile": [
+                "24px",
+                { lineHeight: "30px", letterSpacing: "-0.3px", fontWeight: "700" },
+              ],
+              "headline-md": [
+                "28px",
+                { lineHeight: "34px", letterSpacing: "-0.4px", fontWeight: "700" },
+              ],
+              "headline-sm": [
+                "22px",
+                { lineHeight: "28px", letterSpacing: "-0.2px", fontWeight: "600" },
+              ],
+              "title-lg": [
+                "18px",
+                { lineHeight: "24px", letterSpacing: "-0.1px", fontWeight: "600" },
+              ],
+              "title-md": ["16px", { lineHeight: "22px", letterSpacing: "0px", fontWeight: "600" }],
+              "body-lg": ["18px", { lineHeight: "28px", letterSpacing: "0px", fontWeight: "400" }],
+              "body-md": ["15px", { lineHeight: "24px", letterSpacing: "0px", fontWeight: "400" }],
+              "body-sm": ["13px", { lineHeight: "20px", letterSpacing: "0px", fontWeight: "400" }],
+              "label-lg": [
+                "14px",
+                { lineHeight: "20px", letterSpacing: "0.1px", fontWeight: "600" },
+              ],
+              "label-md": [
+                "12px",
+                { lineHeight: "16px", letterSpacing: "0.2px", fontWeight: "600" },
+              ],
+              "label-sm": [
+                "11px",
+                { lineHeight: "14px", letterSpacing: "0.3px", fontWeight: "600" },
+              ],
+              "mono-md": ["14px", { lineHeight: "20px", letterSpacing: "0px", fontWeight: "500" }],
+              "mono-sm": ["12px", { lineHeight: "16px", letterSpacing: "0px", fontWeight: "500" }],
+            },
+            transitionDuration: {
+              "state-change": "120ms",
+              "surface-enter": "220ms",
+              "surface-exit": "150ms",
+            },
+            transitionDelay: {
+              "state-change": "0ms",
+              "surface-enter": "0ms",
+              "surface-exit": "0ms",
+            },
+            transitionTimingFunction: {
+              "state-change": "ease-out",
+              "surface-enter": "cubic-bezier(0.2, 0, 0, 1)",
+              "surface-exit": "cubic-bezier(0.3, 0, 1, 1)",
+            },
+          },
+        },
+      };
+      if (typeof module !== "undefined") module.exports = globalThis.tailwind.config;
+    </script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block"
+      rel="stylesheet"
+    />
+    <style>
+      .material-symbols-outlined,
+      .material-symbols-rounded,
+      .material-symbols-sharp,
+      .material-icons {
+        display: inline-block;
+        width: 1em;
+        height: 1em;
+        line-height: 1 !important;
+        box-sizing: content-box;
+        overflow: hidden;
+        white-space: nowrap;
+        direction: ltr;
+        vertical-align: middle;
+      }
+    </style>
+  </head>
+  <body class="bg-light-surface text-light-on-surface font-body antialiased">
+    <div class="flex min-h-[1024px] flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Portal Top Navigation Bar -->
+      <header
+        class="bg-light-surface-container-lowest border-light-outline-variant sticky top-0 z-40 border-b"
+      >
+        <div
+          class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-gutter-md px-gutter-md md:px-gutter-lg"
+        >
+          <!-- Left: Logo -->
+          <a
+            href="../dashboard/FrameCraftDashboard.html"
+            class="text-light-on-surface focus-visible:ring-light-primary flex items-center gap-gutter-sm rounded focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <span
+              class="text-light-on-primary flex h-9 w-9 items-center justify-center rounded bg-deep-navy"
+            >
+              <span
+                class="material-symbols-outlined text-title-lg"
+                style="font-variation-settings: &#39;FILL&#39; 1;"
+                aria-hidden="true"
+                >play_arrow</span
+              >
+            </span>
+            <span
+              class="font-headline text-title-lg text-light-on-surface tracking-tight"
+              data-design-text-token="title-lg"
+              >VicSmart</span
+            >
+          </a>
+
+          <!-- Right: Services, Orders, Messages, Notifications, User -->
+          <nav
+            aria-label="Client portal navigation"
+            class="hidden items-center gap-gutter-sm md:flex lg:gap-gutter-md"
+          >
+            <a
+              href="../portal-services/FrameCraftPortalServices.html"
+              class="text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg duration-state-change inline-flex items-center gap-gutter-xs rounded px-gutter-md py-2 transition-colors"
+            >
+              <span data-design-text-token="label-lg">Services</span>
+            </a>
+
+            <a
+              href="../orders/FrameCraftOrders.html"
+              class="text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg duration-state-change inline-flex items-center gap-gutter-xs rounded px-gutter-md py-2 transition-colors"
+            >
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true"
+                >inventory_2</span
+              >
+              <span data-design-text-token="label-lg">Orders</span>
+              <span
+                data-component-id="badge-numeric"
+                data-component-type="badge"
+                data-component-variant="numeric"
+                class="bg-light-secondary-container text-light-on-secondary-container inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 font-mono tabular-nums"
+              >
+                <span class="font-body text-label-md" data-design-text-token="label-md">3</span>
+              </span>
+            </a>
+
+            <a
+              href="../messages/FrameCraftMessages.html"
+              class="text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low font-body text-label-lg duration-state-change inline-flex items-center gap-gutter-xs rounded px-gutter-md py-2 transition-colors"
+            >
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">chat</span>
+              <span data-design-text-token="label-lg">Messages</span>
+              <span
+                data-component-id="badge-numeric"
+                data-component-type="badge"
+                data-component-variant="numeric"
+                class="bg-light-primary-container text-light-on-primary-container inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 font-mono tabular-nums"
+              >
+                <span class="font-body text-label-md" data-design-text-token="label-md">2</span>
+              </span>
+            </a>
+
+            <a
+              href="../notifications/FrameCraftNotifications.html"
+              aria-label="Notifications (3 unread)"
+              class="border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low duration-state-change focus-visible:ring-light-primary relative inline-flex h-10 w-10 items-center justify-center rounded border transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true"
+                >notifications</span
+              >
+              <span
+                class="bg-light-primary border-light-surface-container-lowest absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full border-2"
+              ></span>
+            </a>
+
+            <div class="bg-light-outline-variant h-6 w-px"></div>
+
+            <!-- User Dropdown -->
+            <div class="relative" id="user-menu-wrapper">
+              <button
+                type="button"
+                id="user-menu-button"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                class="hover:bg-light-surface-container-low duration-state-change focus-visible:ring-light-primary inline-flex items-center gap-gutter-sm rounded py-1 pr-gutter-sm pl-1 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <img
+                  src="https://lh3.googleusercontent.com/aida/ALJJyrCTx07uZXLzk0ESH_aAVpIfoF2LTjSr1ayDHBbe4qh-SkJqi32mabPabBFYlyQIu9RkzOKVa0EyUWYZJMmum1qXQn0ctCMUspLu6kvbETulqE1rwMSKrUFOqExEk4NK82OXdVpHQ66k-ifLwvCWbSwNUnOAGOz7EgrewdJ-NLrXnM_EuR7ILcqeREZosEscKmiprUNzxYFfv5gh9_UcSEu3qNF4IBZoG2Scr9FrwUnoelj0S_P-eQk5pUw"
+                  alt="Maya Lin"
+                  class="h-8 w-8 rounded-full object-cover"
+                />
+                <span
+                  class="font-body text-label-lg text-light-on-surface"
+                  data-design-text-token="label-lg"
+                  >Maya Lin</span
+                >
+                <span
+                  class="material-symbols-outlined text-title-md text-light-on-surface-variant"
+                  aria-hidden="true"
+                  >expand_more</span
+                >
+              </button>
+
+              <div
+                id="user-menu-dropdown"
+                role="menu"
+                aria-labelledby="user-menu-button"
+                class="bg-light-surface-container-lowest border-light-outline-variant absolute right-0 z-50 mt-2 hidden w-52 rounded-md border py-1.5 shadow-sm"
+              >
+                <div class="border-light-outline-variant border-b px-gutter-md py-2">
+                  <p class="font-headline text-label-lg text-light-on-surface">Maya Lin</p>
+                  <p class="font-body text-body-sm text-light-on-surface-variant">
+                    maya@circuitandsignal.com
+                  </p>
+                </div>
+                <a
+                  href="../profile/FrameCraftProfile.html"
+                  role="menuitem"
+                  class="font-body text-label-lg text-light-on-surface hover:bg-light-surface-container-low duration-state-change flex items-center gap-gutter-sm px-gutter-md py-2 transition-colors"
+                >
+                  <span
+                    class="material-symbols-outlined text-title-md text-light-on-surface-variant"
+                    aria-hidden="true"
+                    >person</span
+                  >
+                  <span data-design-text-token="label-lg">Profile</span>
+                </a>
+                <a
+                  href="../settings/FrameCraftSettings.html"
+                  role="menuitem"
+                  class="font-body text-label-lg text-light-on-surface hover:bg-light-surface-container-low duration-state-change flex items-center gap-gutter-sm px-gutter-md py-2 transition-colors"
+                >
+                  <span
+                    class="material-symbols-outlined text-title-md text-light-on-surface-variant"
+                    aria-hidden="true"
+                    >settings</span
+                  >
+                  <span data-design-text-token="label-lg">Settings</span>
+                </a>
+                <div class="border-light-outline-variant my-1 border-t"></div>
+                <a
+                  href="../logout/FrameCraftLogout.html"
+                  role="menuitem"
+                  class="font-body text-label-lg text-light-error hover:bg-light-error-container/40 duration-state-change flex items-center gap-gutter-sm px-gutter-md py-2 transition-colors"
+                >
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true"
+                    >logout</span
+                  >
+                  <span data-design-text-token="label-lg">Log Out</span>
+                </a>
+              </div>
+            </div>
+          </nav>
+
+          <!-- Mobile Menu Toggle -->
+          <button
+            type="button"
+            id="portal-menu-toggle"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            class="border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface flex h-10 w-10 items-center justify-center rounded border md:hidden"
+          >
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+        </div>
+
+        <!-- Mobile Dropdown Menu -->
+        <nav
+          id="portal-mobile-menu"
+          class="border-light-outline-variant bg-light-surface-container-lowest flex hidden flex-col gap-gutter-xs border-t px-gutter-md py-gutter-md md:hidden"
+          aria-label="Mobile portal navigation"
+        >
+          <a
+            href="../dashboard/FrameCraftDashboard.html"
+            aria-current="page"
+            class="bg-light-secondary-container text-light-on-secondary-container font-body text-label-lg rounded px-gutter-md py-2"
+            >Dashboard</a
+          >
+          <a
+            href="../portal-services/FrameCraftPortalServices.html"
+            class="text-light-on-surface-variant font-body text-label-lg rounded px-gutter-md py-2"
+            >Services</a
+          >
+          <a
+            href="../orders/FrameCraftOrders.html"
+            class="text-light-on-surface-variant font-body text-label-lg rounded px-gutter-md py-2"
+            >Orders (3)</a
+          >
+          <a
+            href="../messages/FrameCraftMessages.html"
+            class="text-light-on-surface-variant font-body text-label-lg rounded px-gutter-md py-2"
+            >Messages (2)</a
+          >
+          <a
+            href="../notifications/FrameCraftNotifications.html"
+            class="text-light-on-surface-variant font-body text-label-lg rounded px-gutter-md py-2"
+            >Notifications (3)</a
+          >
+          <div class="border-light-outline-variant my-1 border-t"></div>
+          <a
+            href="../profile/FrameCraftProfile.html"
+            class="text-light-on-surface-variant font-body text-label-lg rounded px-gutter-md py-2"
+            >Profile</a
+          >
+          <a
+            href="../settings/FrameCraftSettings.html"
+            class="text-light-on-surface-variant font-body text-label-lg rounded px-gutter-md py-2"
+            >Settings</a
+          >
+          <a
+            href="../logout/FrameCraftLogout.html"
+            class="text-light-error font-body text-label-lg rounded px-gutter-md py-2"
+            >Log Out</a
+          >
+        </nav>
+      </header>
+
+      <!-- Main Content -->
+      <main
+        class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-gutter-xl px-gutter-md py-gutter-xl md:px-gutter-lg"
+      >
+        <!-- Page Header -->
+        <div class="flex flex-col gap-gutter-xs">
+          <h1
+            class="font-headline text-headline-md text-light-on-surface"
+            data-design-text-token="headline-md"
+          >
+            Client Dashboard
+          </h1>
+          <p
+            class="font-body text-body-md text-light-on-surface-variant"
+            data-design-text-token="body-md"
+          >
+            Track active YouTube production orders, review deliverables, and message Victor
+            directly.
+          </p>
+        </div>
+
+        <!-- Glanceable KPI Strip -->
+        <section
+          aria-label="Workspace summary"
+          class="grid grid-cols-1 items-stretch gap-gutter-md sm:grid-cols-2 lg:grid-cols-4"
+        >
+          <article
+            class="bg-light-surface-container-lowest border-light-outline-variant flex h-full flex-col justify-between gap-gutter-sm rounded-md border p-gutter-lg"
+          >
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span
+                class="font-body text-label-md text-light-on-surface-variant"
+                data-design-text-token="label-md"
+                >Active Orders</span
+              >
+              <span
+                class="material-symbols-outlined text-title-md text-light-primary"
+                aria-hidden="true"
+                >movie_edit</span
+              >
+            </div>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <span
+                class="font-headline text-headline-md text-light-on-surface tabular-nums"
+                data-design-text-token="headline-md"
+                >3</span
+              >
+              <span
+                class="font-body text-body-sm text-light-on-surface-variant"
+                data-design-text-token="body-sm"
+                >In production</span
+              >
+            </div>
+          </article>
+
+          <article
+            class="bg-light-surface-container-lowest border-light-outline-variant flex h-full flex-col justify-between gap-gutter-sm rounded-md border p-gutter-lg"
+          >
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span
+                class="font-body text-label-md text-light-on-surface-variant"
+                data-design-text-token="label-md"
+                >Awaiting Approval</span
+              >
+              <span class="material-symbols-outlined text-title-md text-warning" aria-hidden="true"
+                >fact_check</span
+              >
+            </div>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <span
+                class="font-headline text-headline-md text-light-on-surface tabular-nums"
+                data-design-text-token="headline-md"
+                >1</span
+              >
+              <span
+                class="font-body text-label-sm inline-flex items-center rounded-full bg-warning-container px-2.5 py-0.5 text-on-warning-container"
+                data-design-text-token="label-sm"
+                >Review ready</span
+              >
+            </div>
+          </article>
+
+          <article
+            class="bg-light-surface-container-lowest border-light-outline-variant flex h-full flex-col justify-between gap-gutter-sm rounded-md border p-gutter-lg"
+          >
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span
+                class="font-body text-label-md text-light-on-surface-variant"
+                data-design-text-token="label-md"
+                >Unread Messages</span
+              >
+              <span
+                class="material-symbols-outlined text-title-md text-light-primary"
+                aria-hidden="true"
+                >mark_chat_unread</span
+              >
+            </div>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <span
+                class="font-headline text-headline-md text-light-on-surface tabular-nums"
+                data-design-text-token="headline-md"
+                >2</span
+              >
+              <span
+                class="font-body text-body-sm text-light-on-surface-variant"
+                data-design-text-token="body-sm"
+                >From Victor</span
+              >
+            </div>
+          </article>
+
+          <article
+            class="bg-light-surface-container-lowest border-light-outline-variant flex h-full flex-col justify-between gap-gutter-sm rounded-md border p-gutter-lg"
+          >
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span
+                class="font-body text-label-md text-light-on-surface-variant"
+                data-design-text-token="label-md"
+                >Completed Deliveries</span
+              >
+              <span class="material-symbols-outlined text-title-md text-success" aria-hidden="true"
+                >task_alt</span
+              >
+            </div>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <span
+                class="font-headline text-headline-md text-light-on-surface tabular-nums"
+                data-design-text-token="headline-md"
+                >18</span
+              >
+              <span
+                class="font-body text-body-sm text-light-on-surface-variant"
+                data-design-text-token="body-sm"
+                >All-time shipped</span
+              >
+            </div>
+          </article>
+        </section>
+
+        <!-- Main Workspace Grid -->
+        <div class="grid grid-cols-1 items-stretch gap-gutter-lg lg:grid-cols-3">
+          <!-- Left 2 Columns: Active Orders -->
+          <section
+            aria-label="Active orders"
+            class="bg-light-surface-container-lowest border-light-outline-variant flex h-full flex-col gap-gutter-md rounded-md border p-gutter-lg lg:col-span-2"
+          >
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <h2
+                class="font-headline text-title-lg text-light-on-surface"
+                data-design-text-token="title-lg"
+              >
+                Active Orders
+              </h2>
+              <a
+                href="../orders/FrameCraftOrders.html"
+                class="font-body text-label-lg text-light-primary hover:underline"
+                data-design-text-token="label-lg"
+                >View all orders</a
+              >
+            </div>
+
+            <div class="divide-light-outline-variant flex flex-col divide-y">
+              <div
+                class="flex flex-col justify-between gap-gutter-md py-gutter-md sm:flex-row sm:items-center"
+              >
+                <div class="flex min-w-0 items-center gap-gutter-md">
+                  <img
+                    src="https://lh3.googleusercontent.com/aida/ALJJyrADJgfDC4KMp4xj7Bcc_Qj4vIcpapRa2JEuVbX-StncrKuORwHI_WMwsrZgA1Y1KNN3OKVk_J9uve8pTmIj0LP-x8sT70qROfgzMz2GGWRVGK0RBnCD4FLHxlBPe6vBlHwhuXbSTvL1-l0tivjPYYgWCcbbKNbY9bZCzsTQxGaffz7rtWD_mettcBTEAUAETK_RwZy0BvEeLYvrtEYT7d13k6EUS6gax2KMZHTNNPMLmjSuSNt7e5096Ix3gDIPjr-fdLCR"
+                    alt="Ep. 43 editing timeline"
+                    class="border-light-outline-variant aspect-video w-24 shrink-0 rounded border object-cover"
+                  />
+                  <div class="flex min-w-0 flex-col gap-gutter-xs">
+                    <div class="flex flex-wrap items-center gap-gutter-sm">
+                      <span
+                        class="text-mono-sm text-light-on-surface-variant font-mono tabular-nums"
+                        data-design-text-token="mono-sm"
+                        >#FC-2048</span
+                      >
+                      <span
+                        data-component-id="badge-status"
+                        data-component-type="badge"
+                        data-component-variant="status"
+                        class="bg-light-secondary-container text-light-on-secondary-container font-body inline-flex items-center rounded-full px-3 py-0.5"
+                      >
+                        <span class="text-label-md" data-design-text-token="label-md"
+                          >In Progress</span
+                        >
+                      </span>
+                    </div>
+                    <h3
+                      class="font-headline text-title-md text-light-on-surface"
+                      data-design-text-token="title-md"
+                    >
+                      YouTube Video Editing — Ep. 43
+                    </h3>
+                    <p
+                      class="font-body text-body-sm text-light-on-surface-variant"
+                      data-design-text-token="body-sm"
+                    >
+                      Due Dec 11 · Motion graphics
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href="../messages/FrameCraftMessages.html"
+                  class="border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-body text-label-lg hover:bg-light-surface-container-low duration-state-change inline-flex shrink-0 items-center justify-center rounded border px-gutter-md py-2 transition-colors"
+                >
+                  <span data-design-text-token="label-lg">Open Thread</span>
+                </a>
+              </div>
+
+              <div
+                class="flex flex-col justify-between gap-gutter-md py-gutter-md sm:flex-row sm:items-center"
+              >
+                <div class="flex min-w-0 items-center gap-gutter-md">
+                  <img
+                    src="https://lh3.googleusercontent.com/aida/ALJJyrC4wVR9Ns_AMse_KVIbbatONV9wDe3TdzaMm1VzuR8eKinGzx0Z6qPg-2Rbx9x35Tpg0Cm97lUC5q27ih-vX7AxvLDmcMcdxwpKzATyaTIlhDcUe7fJJCVpxblZmcFApDrGU_zQ7W-aOYy4GSJZUV5KpjiIuCxjlHJd2sRgUIrKaUy0E9ifcUYFi35QJdoSsApPqJ3vdEnu0Sdwtf7mnBeJ5ezrcjW8cocoIjBPApI23odr1QIpziGvkMoY2ssl"
+                    alt="Thumbnail A/B concepts"
+                    class="border-light-outline-variant aspect-video w-24 shrink-0 rounded border object-cover"
+                  />
+                  <div class="flex min-w-0 flex-col gap-gutter-xs">
+                    <div class="flex flex-wrap items-center gap-gutter-sm">
+                      <span
+                        class="text-mono-sm text-light-on-surface-variant font-mono tabular-nums"
+                        data-design-text-token="mono-sm"
+                        >#FC-2046</span
+                      >
+                      <span
+                        data-component-id="badge-warning"
+                        data-component-type="badge"
+                        data-component-variant="warning"
+                        class="font-body inline-flex items-center rounded-full bg-warning-container px-3 py-0.5 text-on-warning-container"
+                      >
+                        <span class="text-label-md" data-design-text-token="label-md"
+                          >Awaiting Approval</span
+                        >
+                      </span>
+                    </div>
+                    <h3
+                      class="font-headline text-title-md text-light-on-surface"
+                      data-design-text-token="title-md"
+                    >
+                      Thumbnail Design — 3 A/B Concepts
+                    </h3>
+                    <p
+                      class="font-body text-body-sm text-light-on-surface-variant text-balance"
+                      data-design-text-token="body-sm"
+                    >
+                      Delivered today · Ready for review
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href="../orders/FrameCraftOrders.html"
+                  class="bg-light-primary-container text-light-on-primary-container font-body text-label-lg hover:bg-light-primary duration-state-change inline-flex shrink-0 items-center justify-center rounded px-gutter-md py-2 transition-colors"
+                >
+                  <span data-design-text-token="label-lg">Review Files</span>
+                </a>
+              </div>
+
+              <div
+                class="flex flex-col justify-between gap-gutter-md pt-gutter-md sm:flex-row sm:items-center"
+              >
+                <div class="flex min-w-0 items-center gap-gutter-md">
+                  <img
+                    src="https://lh3.googleusercontent.com/aida/ALJJyrAEH9jtmINga8MwLke4PSIT9n35RGh9uCbbUk3Mhd8wotZJFfzoQAenzYiQRmgRxCE2fxR4p0e0XeWlzo4x2j4bkk1FnWjH_1jBnDK5FHFL82xqKYXiJy6Vo9akJOkHeS8lcu9caWZ5IRYY4qE78rL5uEYXhl4As5-y5-7hCnFhVsSEh5LqulvwAlOOZDOqYBGQUuxbtXZ3V1xegjsOx7_pfLIFH4fsljc45R2ma0Iuvqi14c_a2VKk9Q"
+                    alt="YouTube SEO pack"
+                    class="border-light-outline-variant aspect-video w-24 shrink-0 rounded border object-cover"
+                  />
+                  <div class="flex min-w-0 flex-col gap-gutter-xs">
+                    <div class="flex flex-wrap items-center gap-gutter-sm">
+                      <span
+                        class="text-mono-sm text-light-on-surface-variant font-mono tabular-nums"
+                        data-design-text-token="mono-sm"
+                        >#FC-2041</span
+                      >
+                      <span
+                        data-component-id="badge-success"
+                        data-component-type="badge"
+                        data-component-variant="success"
+                        class="font-body inline-flex items-center rounded-full bg-success-container px-3 py-0.5 text-on-success-container"
+                      >
+                        <span class="text-label-md" data-design-text-token="label-md"
+                          >Completed</span
+                        >
+                      </span>
+                    </div>
+                    <h3
+                      class="font-headline text-title-md text-light-on-surface"
+                      data-design-text-token="title-md"
+                    >
+                      YouTube SEO &amp; Metadata
+                    </h3>
+                    <p
+                      class="font-body text-body-sm text-light-on-surface-variant"
+                      data-design-text-token="body-sm"
+                    >
+                      Approved Dec 07 · Title &amp; tag pack
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href="../orders/FrameCraftOrders.html"
+                  class="border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-body text-label-lg hover:bg-light-surface-container-low duration-state-change inline-flex shrink-0 items-center justify-center rounded border px-gutter-md py-2 transition-colors"
+                >
+                  <span data-design-text-token="label-lg">Download</span>
+                </a>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right Column: Pending Custom Offer -->
+          <section
+            aria-label="Pending custom offer"
+            class="bg-light-surface-container-lowest border-light-outline-variant flex h-full flex-col justify-between gap-gutter-lg rounded-md border p-gutter-lg"
+          >
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span
+                  class="font-body text-label-md text-light-primary tracking-wider uppercase"
+                  data-design-text-token="label-md"
+                  >Custom Offer</span
+                >
+                <span
+                  class="text-mono-md text-light-on-surface font-mono tabular-nums"
+                  data-design-text-token="mono-md"
+                  >$1,280</span
+                >
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <h2
+                  class="font-headline text-title-lg text-light-on-surface"
+                  data-design-text-token="title-lg"
+                >
+                  Monthly Channel Bundle
+                </h2>
+                <p
+                  class="font-body text-body-sm text-light-on-surface-variant text-pretty"
+                  data-design-text-token="body-sm"
+                >
+                  A tailored recurring package covering your weekly upload schedule from edit to
+                  publish.
+                </p>
+              </div>
+              <ul class="flex flex-col gap-gutter-sm pt-gutter-xs">
+                <li
+                  class="font-body text-body-sm text-light-on-surface flex items-center gap-gutter-sm"
+                >
+                  <span
+                    class="material-symbols-outlined text-title-md shrink-0 text-success"
+                    aria-hidden="true"
+                    >check_circle</span
+                  >
+                  <span data-design-text-token="body-sm">4 edited long-form videos</span>
+                </li>
+                <li
+                  class="font-body text-body-sm text-light-on-surface flex items-center gap-gutter-sm"
+                >
+                  <span
+                    class="material-symbols-outlined text-title-md shrink-0 text-success"
+                    aria-hidden="true"
+                    >check_circle</span
+                  >
+                  <span data-design-text-token="body-sm">4 A/B thumbnail test packs</span>
+                </li>
+                <li
+                  class="font-body text-body-sm text-light-on-surface flex items-center gap-gutter-sm"
+                >
+                  <span
+                    class="material-symbols-outlined text-title-md shrink-0 text-success"
+                    aria-hidden="true"
+                    >check_circle</span
+                  >
+                  <span data-design-text-token="body-sm">Weekly YouTube SEO &amp; metadata</span>
+                </li>
+              </ul>
+            </div>
+
+            <div
+              class="border-light-outline-variant flex flex-col gap-gutter-sm border-t pt-gutter-md"
+            >
+              <button
+                type="button"
+                data-component-id="button-primary"
+                data-component-type="button"
+                data-component-variant="primary"
+                class="bg-light-primary-container text-light-on-primary-container font-body text-label-lg hover:bg-light-primary duration-state-change inline-flex w-full items-center justify-center gap-gutter-sm rounded px-gutter-lg py-2.5 transition-colors"
+              >
+                <span data-design-text-token="label-lg">Accept &amp; Pay $1,280</span>
+              </button>
+              <a
+                href="../messages/FrameCraftMessages.html"
+                class="text-light-primary font-body text-label-lg hover:bg-light-surface-container-low duration-state-change inline-flex w-full items-center justify-center rounded px-gutter-md py-2 transition-colors"
+              >
+                <span data-design-text-token="label-lg">Discuss in Messages</span>
+              </a>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- Studio Footer -->
+      <footer
+        class="bg-light-surface-container-lowest border-light-outline-variant mt-auto border-t py-gutter-2xl"
+      >
+        <div
+          class="mx-auto grid max-w-7xl grid-cols-1 gap-gutter-xl px-gutter-md md:grid-cols-3 md:px-gutter-lg"
+        >
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span
+                class="text-light-on-primary flex h-8 w-8 items-center justify-center rounded bg-deep-navy"
+              >
+                <span
+                  class="material-symbols-outlined text-title-md"
+                  style="font-variation-settings: &#39;FILL&#39; 1;"
+                  aria-hidden="true"
+                  >play_arrow</span
+                >
+              </span>
+              <span
+                class="font-headline text-title-lg text-light-on-surface"
+                data-design-text-token="title-lg"
+                >VicSmart</span
+              >
+            </div>
+            <p
+              class="font-body text-body-sm text-light-on-surface-variant"
+              data-design-text-token="body-sm"
+            >
+              Solo YouTube Automation &amp; channel production studio. Built for creators who value
+              retention, craft, and direct collaboration.
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-gutter-sm">
+            <h3
+              class="font-headline text-label-lg text-light-on-surface"
+              data-design-text-token="label-lg"
+            >
+              Navigation
+            </h3>
+            <ul
+              class="font-body text-body-sm text-light-on-surface-variant flex flex-col gap-gutter-xs"
+            >
+              <li>
+                <a
+                  href="../landing-page/FrameCraftLanding.html"
+                  class="hover:text-light-primary duration-state-change transition-colors"
+                  >Home</a
+                >
+              </li>
+              <li>
+                <a
+                  href="../portal-services-marketplace/FrameCraftServicesMarketplace.html"
+                  class="hover:text-light-primary duration-state-change transition-colors"
+                  >Services</a
+                >
+              </li>
+              <li>
+                <a
+                  href="../landing-page/FrameCraftLanding.html#how-it-works"
+                  class="hover:text-light-primary duration-state-change transition-colors"
+                  >How It Works</a
+                >
+              </li>
+            </ul>
+          </div>
+
+          <div class="flex flex-col gap-gutter-sm">
+            <h3
+              class="font-headline text-label-lg text-light-on-surface"
+              data-design-text-token="label-lg"
+            >
+              Services
+            </h3>
+            <ul
+              class="font-body text-body-sm text-light-on-surface-variant flex flex-col gap-gutter-xs"
+            >
+              <li>
+                <a
+                  href="../portal-services-marketplace/FrameCraftServicesMarketplace.html"
+                  class="hover:text-light-primary duration-state-change transition-colors"
+                  >YouTube Video Editing</a
+                >
+              </li>
+              <li>
+                <a
+                  href="../portal-services-marketplace/FrameCraftServicesMarketplace.html"
+                  class="hover:text-light-primary duration-state-change transition-colors"
+                  >Thumbnail Design</a
+                >
+              </li>
+              <li>
+                <a
+                  href="../portal-services-marketplace/FrameCraftServicesMarketplace.html"
+                  class="hover:text-light-primary duration-state-change transition-colors"
+                  >Scriptwriting &amp; SEO</a
+                >
+              </li>
+              <li>
+                <a
+                  href="../portal-services-marketplace/FrameCraftServicesMarketplace.html"
+                  class="hover:text-light-primary duration-state-change transition-colors"
+                  >Channel Management</a
+                >
+              </li>
+              <li>
+                <a
+                  href="../portal-services-marketplace/FrameCraftServicesMarketplace.html"
+                  class="hover:text-light-primary duration-state-change transition-colors"
+                  >Channel Setup &amp; Optimization</a
+                >
+              </li>
+              <li>
+                <a
+                  href="../portal-services-marketplace/FrameCraftServicesMarketplace.html"
+                  class="hover:text-light-primary duration-state-change transition-colors"
+                  >Channel Monetization</a
+                >
+              </li>
+              <li>
+                <a
+                  href="../portal-services-marketplace/FrameCraftServicesMarketplace.html"
+                  class="hover:text-light-primary duration-state-change transition-colors"
+                  >Channel / Video Promotion</a
+                >
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div
+          class="border-light-outline-variant mx-auto mt-gutter-xl flex max-w-7xl flex-col items-center justify-between gap-gutter-sm border-t px-gutter-md pt-gutter-lg sm:flex-row md:px-gutter-lg"
+        >
+          <span
+            class="font-body text-body-sm text-light-on-surface-variant"
+            data-design-text-token="body-sm"
+            >© 2026 VicSmart Studio. All rights reserved.</span
+          >
+          <span
+            class="font-body text-body-sm text-light-on-surface-variant"
+            data-design-text-token="body-sm"
+            >Solo Freelance Production Platform</span
+          >
+        </div>
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        const toggle = document.getElementById("portal-menu-toggle");
+        const menu = document.getElementById("portal-mobile-menu");
+        if (toggle && menu) {
+          toggle.addEventListener("click", function () {
+            const isHidden = menu.classList.toggle("hidden");
+            toggle.setAttribute("aria-expanded", String(!isHidden));
+          });
+        }
+
+        const userBtn = document.getElementById("user-menu-button");
+        const userDropdown = document.getElementById("user-menu-dropdown");
+        const userWrapper = document.getElementById("user-menu-wrapper");
+        if (userBtn && userDropdown) {
+          userBtn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            const isHidden = userDropdown.classList.toggle("hidden");
+            userBtn.setAttribute("aria-expanded", String(!isHidden));
+          });
+          document.addEventListener("click", function (e) {
+            if (userWrapper && !userWrapper.contains(e.target)) {
+              userDropdown.classList.add("hidden");
+              userBtn.setAttribute("aria-expanded", "false");
+            }
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

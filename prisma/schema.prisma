@@ -1,0 +1,316 @@
+// VicSmart database schema (PRD v2.0 §11).
+// Auth tables (User, Session, Account, Verification, TwoFactor) follow Better Auth's
+// required shape; extra columns are declared as additionalFields in src/lib/auth.ts.
+// Money is always integer minor units (cents) with a currency code (PRD §11.2).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────────────────────────────────────── Auth & accounts
+
+enum Role {
+  CLIENT
+  ADMIN
+}
+
+enum AccountStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+model User {
+  id               String        @id
+  name             String
+  email            String        @unique
+  emailVerified    Boolean       @default(false)
+  image            String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  // VicSmart fields. `role` can never be set from the browser (input: false in auth config).
+  role             Role          @default(CLIENT)
+  accountStatus    AccountStatus @default(PENDING_VERIFICATION)
+  twoFactorEnabled Boolean?      @default(false)
+  termsVersion     String?
+  termsAcceptedAt  DateTime?
+  marketingOptIn   Boolean       @default(false)
+  lastLoginAt      DateTime?
+
+  sessions      Session[]
+  accounts      Account[]
+  twoFactors    TwoFactor[]
+  clientProfile ClientProfile?
+  orders        Order[]        @relation("ClientOrders")
+  orderEvents   OrderEvent[]
+  auditLogs     AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String? // hashed by Better Auth (scrypt); never plaintext
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+/// Short-lived tokens and OTPs (email verification, password reset). Stored hashed.
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+/// Admin TOTP secret (encrypted by Better Auth) and hashed backup codes.
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+
+  @@index([userId])
+  @@map("two_factors")
+}
+
+model ClientProfile {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channelName  String?
+  channelUrl   String?
+  niche        String?
+  timeZone     String?
+  businessName String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("client_profiles")
+}
+
+// ────────────────────────────────────────────────────────────────── Services
+
+enum ServiceCategory {
+  PRODUCTION
+  GROWTH_SEO
+  MANAGEMENT
+}
+
+enum ServiceStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum PackageTier {
+  BASIC
+  STANDARD
+  PREMIUM
+}
+
+enum DeliveryUnit {
+  HOURS
+  DAYS
+  MONTHS
+}
+
+enum BillingType {
+  ONE_TIME
+  MONTHLY
+}
+
+model Service {
+  id             String          @id @default(cuid())
+  slug           String          @unique
+  title          String
+  category       ServiceCategory
+  tagline        String
+  summary        String
+  description    String          @default("")
+  status         ServiceStatus   @default(DRAFT)
+  billing        BillingType     @default(ONE_TIME)
+  coverImageUrl  String?
+  coverImageAlt  String?
+  sortOrder      Int             @default(0)
+  featured       Boolean         @default(false)
+  seoTitle       String?
+  seoDescription String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  packages ServicePackage[]
+  faqs     ServiceFaq[]
+  orders   Order[]
+
+  @@index([status, sortOrder])
+  @@map("services")
+}
+
+model ServicePackage {
+  id            String       @id @default(cuid())
+  serviceId     String
+  service       Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  tier          PackageTier
+  title         String
+  description   String       @default("")
+  priceCents    Int
+  currency      String       @default("USD") @db.Char(3)
+  deliveryValue Int
+  deliveryUnit  DeliveryUnit
+  revisionLimit Int          @default(2)
+  deliverables  String[]
+  requirements  String[]
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  orders Order[]
+
+  @@unique([serviceId, tier])
+  @@map("service_packages")
+}
+
+model ServiceFaq {
+  id        String  @id @default(cuid())
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  question  String
+  answer    String
+  sortOrder Int     @default(0)
+
+  @@map("service_faqs")
+}
+
+// ──────────────────────────────────────────────────────────────────── Orders
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  NEEDS_INFORMATION
+  IN_PROGRESS
+  AWAITING_APPROVAL
+  REVISION_REQUESTED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+  DISPUTED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  FAILED
+  PARTIALLY_REFUNDED
+  REFUNDED
+  DISPUTED
+}
+
+model Order {
+  id               String          @id @default(cuid())
+  orderCode        String          @unique
+  clientId         String
+  client           User            @relation("ClientOrders", fields: [clientId], references: [id], onDelete: Restrict)
+  serviceId        String
+  service          Service         @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  packageId        String? // null for custom offers
+  package          ServicePackage? @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  status           OrderStatus     @default(PENDING_PAYMENT)
+  paymentStatus    PaymentStatus   @default(UNPAID)
+  priceCents       Int
+  currency         String          @db.Char(3)
+  dueAt            DateTime?
+  revisionsAllowed Int
+  revisionsUsed    Int             @default(0)
+  /// Package name, price, scope, delivery terms and revision policy at purchase time.
+  scopeSnapshot    Json
+  briefData        Json?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  completedAt      DateTime?
+
+  events OrderEvent[]
+
+  @@index([clientId, status])
+  @@index([status, dueAt])
+  @@map("orders")
+}
+
+/// Immutable order history (PRD §10.2). Never updated or deleted.
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  eventType String
+  source    String   @default("app")
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+  @@map("order_events")
+}
+
+// ───────────────────────────────────────────────────────────────────── Audit
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  /// Redacted: never passwords, tokens, OTPs or payment data.
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}

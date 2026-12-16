@@ -1,0 +1,344 @@
+@import "tailwindcss";
+
+/*
+ * VicSmart design tokens
+ * Source: FrameCraft design system + VicSmart PRD v2.0, merged.
+ * Decisions applied here (see docs/design-tokens.md):
+ *  - Primary action colour is electric blue #1D4ED8; #0037B0 is its hover/pressed state.
+ *  - Deep navy #0B1326 for dark sections; #131B2E for body text (on-surface).
+ *  - Form-control borders use `outline` (#747686, ~4.6:1) to meet WCAG 1.4.11;
+ *    `outline-variant` is for decorative card/divider borders only.
+ *  - Added an `info` and `neutral` status family so every order/payment state has a pill.
+ *  - Light theme only for launch; the dark palette stays documented, not wired.
+ */
+
+@theme {
+  /* ---------- Colour ---------- */
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-electric-blue: #1d4ed8;
+  --color-deep-navy: #0b1326;
+
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #0037b0;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #dce1ff;
+  --color-on-primary-container: #0037b0;
+
+  --color-secondary: #4d5b94;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #dce1ff;
+  --color-on-secondary-container: #1d2c63;
+
+  --color-tertiary: #7f2500;
+  --color-tertiary-container: #ffdbcf;
+  --color-on-tertiary-container: #5c1900;
+
+  --color-background: #faf8ff;
+  --color-on-background: #131b2e;
+  --color-surface: #faf8ff;
+  --color-surface-dim: #d2d9f4;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f2f3ff;
+  --color-surface-container: #eaedff;
+  --color-surface-container-high: #e2e7ff;
+  --color-surface-container-highest: #dae2fd;
+  --color-on-surface: #131b2e;
+  --color-surface-variant: #e0e1f4;
+  --color-on-surface-variant: #434655;
+  --color-outline: #747686;
+  --color-outline-variant: #c4c5d7;
+  --color-inverse-surface: #131b2e;
+  --color-inverse-on-surface: #eef0ff;
+  --color-inverse-primary: #b7c4ff;
+
+  /* Status families: solid / on-solid / container / on-container */
+  --color-success: #15803d;
+  --color-on-success: #ffffff;
+  --color-success-container: #dcfce7;
+  --color-on-success-container: #14532d;
+
+  --color-warning: #b45309;
+  --color-on-warning: #ffffff;
+  --color-warning-container: #fef3c7;
+  --color-on-warning-container: #78350f;
+
+  --color-error: #ba1a1a;
+  --color-error-hover: #93000a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  --color-info: #1d4ed8;
+  --color-info-container: #dce1ff;
+  --color-on-info-container: #1d2c63;
+
+  --color-neutral: #434655;
+  --color-neutral-container: #e2e7ff;
+  --color-on-neutral-container: #131b2e;
+
+  /* Dark palette — used for navy panels inside light pages (hero studio composite, final CTA) */
+  --color-dark-primary: #b7c4ff;
+  --color-dark-primary-container: #1d4ed8;
+  --color-dark-secondary-container: #35437b;
+  --color-dark-tertiary: #ffb59c;
+  --color-dark-surface-container-low: #131b2e;
+  --color-dark-surface-container: #171f33;
+  --color-dark-surface-container-high: #222a3d;
+  --color-dark-on-surface: #dae2fd;
+  --color-dark-on-surface-variant: #c4c5d7;
+  --color-dark-outline-variant: #434655;
+
+  /* ---------- Typography ---------- */
+  --font-display: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-red-hat-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* ---------- Radius ---------- */
+  /* rounded-base (8px) = buttons & inputs; rounded-md/lg = cards & panels; rounded-full = pills */
+  --radius-sm: 4px;
+  --radius-base: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* ---------- Elevation (used sparingly: dropdowns, modals, hero composite) ---------- */
+  --shadow-sm: 0 1px 2px 0 rgb(19 27 46 / 0.06), 0 1px 3px 0 rgb(19 27 46 / 0.08);
+  --shadow-md: 0 4px 12px -2px rgb(19 27 46 / 0.1), 0 2px 4px -2px rgb(19 27 46 / 0.06);
+  --shadow-lg: 0 16px 40px -8px rgb(19 27 46 / 0.18), 0 4px 12px -4px rgb(19 27 46 / 0.08);
+
+  /* ---------- Spacing names from the design system (4px grid is Tailwind's default) ---------- */
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-gutter-2xl: 48px;
+  --spacing-section: 80px;
+  --spacing-sidebar: 256px;
+
+  /* ---------- Layout ---------- */
+  --container-page: 1280px;
+
+  /* ---------- Motion ---------- */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --duration-state: 120ms;
+  --duration-enter: 220ms;
+  --duration-exit: 150ms;
+
+  --animate-surface-in: surface-in 220ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-fade-in: fade-in 220ms cubic-bezier(0.2, 0, 0, 1);
+  /* Brand strip loop: content is two identical rows separated by a 12px gap */
+  --animate-marquee: marquee 40s linear infinite;
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(calc(-50% - 6px));
+    }
+  }
+
+  @keyframes surface-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+/* ---------- Type scale (mobile-first; desktop sizes from md up) ---------- */
+@utility type-display-lg {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 32px;
+  line-height: 38px;
+  letter-spacing: -0.6px;
+  @media (width >= 48rem) {
+    font-size: 56px;
+    line-height: 62px;
+    letter-spacing: -1.2px;
+  }
+}
+@utility type-display-md {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 34px;
+  letter-spacing: -0.4px;
+  @media (width >= 48rem) {
+    font-size: 44px;
+    line-height: 50px;
+    letter-spacing: -0.8px;
+  }
+}
+@utility type-headline-lg {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: -0.3px;
+  @media (width >= 48rem) {
+    font-size: 36px;
+    line-height: 42px;
+    letter-spacing: -0.6px;
+  }
+}
+@utility type-headline-md {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 34px;
+  letter-spacing: -0.4px;
+}
+@utility type-headline-sm {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.2px;
+}
+@utility type-title-lg {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: -0.1px;
+}
+@utility type-title-md {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 22px;
+}
+@utility type-body-lg {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 28px;
+}
+@utility type-body-md {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 24px;
+}
+@utility type-body-sm {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 20px;
+}
+@utility type-label-lg {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+}
+@utility type-label-md {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.2px;
+}
+@utility type-label-sm {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.3px;
+}
+@utility type-mono-md {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+@utility type-mono-sm {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shared visible focus ring for every interactive element */
+@utility focus-ring {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  &:focus-visible {
+    outline-color: var(--color-primary);
+  }
+}
+
+/* Centered page container: 1280px max, 16px gutters on mobile, 24px from md */
+@utility page-container {
+  margin-inline: auto;
+  width: 100%;
+  max-width: var(--container-page);
+  padding-inline: 16px;
+  @media (width >= 48rem) {
+    padding-inline: 24px;
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-on-background);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background-color: var(--color-primary-container);
+    color: var(--color-on-primary-container);
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+/* Respect reduced-motion preferences (PRD §13.2) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

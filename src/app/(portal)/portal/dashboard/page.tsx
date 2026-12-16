@@ -1,11 +1,21 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Clock, Hourglass } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  Hourglass,
+  MousePointerClick,
+  PackageCheck,
+} from "lucide-react";
 import { EmptyState, OrderList } from "@/components/orders/order-parts";
+import { GigCard } from "@/components/services/gig-card";
 import { ButtonLink } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { ACTIVE_STATUSES } from "@/lib/order-status";
+import { categoryLabels, deliveryLabel, getPublicServices } from "@/lib/services";
 import { requireClient } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -20,7 +30,7 @@ export default function ClientDashboardPage() {
 
 async function Dashboard() {
   const { user } = await requireClient("/portal/dashboard");
-  const [counts, attention, active] = await Promise.all([
+  const [counts, attention, active, services] = await Promise.all([
     db.order.groupBy({ by: ["status"], where: { clientId: user.id }, _count: true }),
     db.order.findMany({
       where: {
@@ -34,6 +44,7 @@ async function Dashboard() {
       orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
       take: 5,
     }),
+    getPublicServices(),
   ]);
   const count = (...s: string[]) =>
     counts.filter((c) => s.includes(c.status)).reduce((n, c) => n + c._count, 0);
@@ -71,17 +82,15 @@ async function Dashboard() {
             Here&apos;s where your projects stand.
           </p>
         </div>
-        <ButtonLink href="/services" variant="secondary">
-          Order a service
-        </ButtonLink>
+        {total > 0 && (
+          <ButtonLink href="/services" variant="secondary">
+            Order a service
+          </ButtonLink>
+        )}
       </header>
 
       {total === 0 ? (
-        <EmptyState>
-          <p className="type-title-md text-on-surface">No orders yet</p>
-          <p>Pick a service and package to get started. Your orders will show up here.</p>
-          <ButtonLink href="/services">Browse services</ButtonLink>
-        </EmptyState>
+        <FirstProject />
       ) : (
         <>
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -135,6 +144,105 @@ async function Dashboard() {
           </section>
         </>
       )}
+
+      {services.length > 0 && (
+        <section aria-labelledby="explore" className="flex flex-col gap-4">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <h2 id="explore" className="type-title-lg text-on-surface">
+                {total === 0 ? "Popular services" : "Order something new"}
+              </h2>
+              <p className="type-body-sm text-on-surface-variant">
+                Fixed packages, clear prices and delivery times.
+              </p>
+            </div>
+            <Link
+              href="/services"
+              className="flex shrink-0 items-center gap-1 rounded-sm type-label-lg text-primary focus-ring hover:underline"
+            >
+              See all services
+              <ArrowRight aria-hidden className="size-4" />
+            </Link>
+          </div>
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {services.slice(0, 4).map((s) => (
+              <li key={s.slug}>
+                <GigCard
+                  gig={{
+                    slug: s.slug,
+                    title: s.title,
+                    tagline: s.tagline,
+                    categoryLabel: categoryLabels[s.category],
+                    icon: s.icon,
+                    coverImageUrl: s.coverImageUrl,
+                    coverImageAlt: s.coverImageAlt,
+                    fromCents: s.from.priceCents,
+                    currency: s.from.currency,
+                    delivery: deliveryLabel(s.packages[0]),
+                    monthly: s.billing === "MONTHLY",
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
+  );
+}
+
+const steps = [
+  {
+    icon: MousePointerClick,
+    title: "Pick a service and package",
+    text: "Every package has a fixed price, delivery time and number of revisions.",
+  },
+  {
+    icon: CreditCard,
+    title: "Answer a few questions and pay",
+    text: "Share what Victor needs to start. Work begins as soon as payment goes through.",
+  },
+  {
+    icon: PackageCheck,
+    title: "Review and approve",
+    text: "Get your delivery here, then approve it or ask for a revision.",
+  },
+];
+
+/** Shown until the first order: how ordering works, with a clear first step. */
+function FirstProject() {
+  return (
+    <section
+      aria-labelledby="first-project"
+      className="flex flex-col gap-6 rounded-md border border-outline-variant bg-surface-container-lowest p-6 lg:p-8"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 id="first-project" className="type-headline-sm text-on-surface">
+            Start your first project
+          </h2>
+          <p className="type-body-md text-on-surface-variant">
+            You haven&apos;t ordered yet. Ordering takes about two minutes:
+          </p>
+        </div>
+        <ButtonLink href="/services" trailingIcon={<ArrowRight aria-hidden className="size-4" />}>
+          Browse services
+        </ButtonLink>
+      </div>
+      <ol className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {steps.map(({ icon: Icon, title, text }, i) => (
+          <li key={title} className="flex flex-col gap-3 rounded-md bg-surface-container-low p-5">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-md bg-primary-container/40 text-primary">
+                <Icon aria-hidden className="size-5" />
+              </span>
+              <span className="type-label-md text-on-surface-variant">Step {i + 1}</span>
+            </div>
+            <h3 className="type-title-md text-on-surface">{title}</h3>
+            <p className="type-body-sm text-on-surface-variant">{text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

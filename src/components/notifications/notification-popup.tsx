@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
@@ -14,6 +14,25 @@ import { ago, iconFor } from "./notification-meta";
  * "See all" goes to the full page. Closes on Escape, outside click or navigation.
  */
 export function NotificationBell({ href }: { href: string }) {
+  // The URL is request data: show a plain link to the page until the popup is ready.
+  return (
+    <Suspense
+      fallback={
+        <Link
+          href={href}
+          aria-label="Notifications"
+          className="grid size-10 place-items-center rounded-base text-on-surface-variant focus-ring hover:bg-surface-container-low hover:text-on-surface"
+        >
+          <Bell aria-hidden className="size-5" />
+        </Link>
+      }
+    >
+      <BellPopup href={href} />
+    </Suspense>
+  );
+}
+
+function BellPopup({ href }: { href: string }) {
   const { notifications: unread } = useUnread();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<PopupNotification[] | null>(null);

@@ -3,7 +3,6 @@
 import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { refreshUnread, useUnread, type Unread } from "./unread-store";
 
@@ -68,25 +67,6 @@ function NavLinks({ links, pathname }: { links: NavLink[]; pathname: string }) {
         );
       })}
     </nav>
-  );
-}
-
-export function NotificationBell({ href }: { href: string }) {
-  const { notifications } = useUnread();
-  return (
-    <Link
-      href={href}
-      aria-label={notifications ? `Notifications, ${notifications} unread` : "Notifications"}
-      title="Notifications"
-      className="relative grid size-10 place-items-center rounded-base text-on-surface-variant focus-ring transition-colors hover:bg-surface-container-low hover:text-on-surface"
-    >
-      <Bell aria-hidden className="size-5" />
-      {notifications > 0 && (
-        <span aria-hidden className="absolute top-1 right-1">
-          <Badge count={notifications} />
-        </span>
-      )}
-    </Link>
   );
 }
 

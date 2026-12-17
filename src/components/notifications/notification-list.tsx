@@ -1,39 +1,10 @@
-import {
-  Ban,
-  Bell,
-  CheckCheck,
-  CircleCheck,
-  CreditCard,
-  MessageSquare,
-  PackageCheck,
-  RotateCcw,
-  ShoppingBag,
-} from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
 import { EmptyState } from "@/components/orders/order-parts";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { db } from "@/lib/db";
-import { formatDate } from "@/lib/format";
 import { markAllNotificationsRead } from "./actions";
-
-const icons: Record<string, typeof Bell> = {
-  message: MessageSquare,
-  "payment.succeeded": CreditCard,
-  "order.paid": ShoppingBag,
-  "order.delivered": PackageCheck,
-  "order.approved": CircleCheck,
-  "order.revision_requested": RotateCcw,
-  "order.cancelled": Ban,
-};
-
-function ago(date: Date) {
-  const mins = Math.round((Date.now() - date.getTime()) / 60_000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins} min ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return formatDate(date);
-}
+import { ago, iconFor } from "./notification-meta";
 
 /** Notification feed (newest first) with "Mark all as read". */
 export async function NotificationList({ userId }: { userId: string }) {
@@ -71,7 +42,7 @@ export async function NotificationList({ userId }: { userId: string }) {
       ) : (
         <ul className="divide-y divide-outline-variant overflow-hidden rounded-md border border-outline-variant bg-surface-container-lowest">
           {items.map((n) => {
-            const Icon = icons[n.type] ?? Bell;
+            const Icon = iconFor(n.type);
             return (
               <li key={n.id}>
                 {/* Plain <a>: the open route marks it read, so it must not be prefetched. */}

@@ -1,6 +1,7 @@
 import { ExternalLink, LogOut } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
-import { NotificationBell, StudioNav } from "@/components/layout/studio-nav";
+import { StudioNav } from "@/components/layout/studio-nav";
+import { NotificationBell } from "@/components/notifications/notification-popup";
 import { ButtonLink } from "@/components/ui/button";
 
 /**

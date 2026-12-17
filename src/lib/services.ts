@@ -156,6 +156,16 @@ export function deliveryLabel(p: Pick<PublicPackage, "deliveryValue" | "delivery
   return `${p.deliveryValue}-day delivery`;
 }
 
+/** Label for what an order bought: a package, or "Custom offer · <title>". */
+export function scopeLabel(s: {
+  custom?: boolean;
+  packageTier: keyof typeof tierLabels | null;
+  packageTitle: string;
+}) {
+  if (s.custom || !s.packageTier) return `Custom offer · ${s.packageTitle}`;
+  return packageLabel(s.packageTier, s.packageTitle);
+}
+
 /** "Basic" or "Basic · Starter cut": skips the title when it only repeats the tier. */
 export function packageLabel(tier: keyof typeof tierLabels, title: string) {
   const t = title.trim();

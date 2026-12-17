@@ -53,6 +53,7 @@ model User {
   conversation  Conversation?  @relation("ClientConversation")
   messages      Message[]
   notifications Notification[]
+  offers        CustomOffer[]  @relation("OfferClient")
   uploads       FileAsset[]    @relation("FileUploader")
   clientFiles   FileAsset[]    @relation("FileOwner")
 
@@ -202,6 +203,7 @@ model Service {
   requirements ServiceRequirement[]
   media        ServiceMedia[]
   orders       Order[]
+  offers       CustomOffer[]
 
   @@index([status, sortOrder])
   @@map("services")
@@ -292,6 +294,8 @@ model Order {
   events   OrderEvent[]
   payments Payment[]
   files    FileAsset[]
+  /// Set when the order came from an accepted custom offer.
+  offer    CustomOffer?
 
   @@index([clientId, status])
   @@index([status, dueAt])
@@ -459,6 +463,8 @@ model Message {
   createdAt      DateTime     @default(now())
 
   attachments FileAsset[]
+  /// Set when this message carries a custom offer card.
+  offer       CustomOffer?
 
   @@index([conversationId, createdAt])
   @@map("messages")
@@ -528,4 +534,43 @@ model FileAsset {
   @@index([orderId])
   @@index([orderEventId])
   @@map("files")
+}
+
+// ──────────────────────────────────────────────────── Custom offers (M5)
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+/// A priced proposal Victor sends in chat (PRD §4). Accepting creates an order
+/// (packageId null) at this exact price and scope, then goes to payment.
+/// Expiry is read from expiresAt: a PENDING offer past it counts as expired.
+model CustomOffer {
+  id           String      @id @default(cuid())
+  messageId    String      @unique
+  message      Message     @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  clientId     String
+  client       User        @relation("OfferClient", fields: [clientId], references: [id], onDelete: Cascade)
+  serviceId    String
+  service      Service     @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  title        String
+  description  String      @default("")
+  deliverables String[]
+  deliveryDays Int
+  revisions    Int
+  priceCents   Int
+  currency     String      @db.Char(3)
+  status       OfferStatus @default(PENDING)
+  expiresAt    DateTime
+  orderId      String?     @unique
+  order        Order?      @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  respondedAt  DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([clientId, status])
+  @@map("custom_offers")
 }

@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { attachable, FileError } from "@/lib/files";
 import { formatMoney } from "@/lib/format";
 import { notify, notifyStudio } from "@/lib/notifications";
-import type { OrderStatus } from "@/lib/order-status";
+import type { OrderSnapshot, OrderStatus } from "@/lib/order-status";
 import { initializeTransaction, paymentsMode, siteUrl, verifyTransaction } from "@/lib/paystack";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -127,7 +127,7 @@ export async function markPaymentSucceeded(input: {
   const result = await db.$transaction(async (tx) => {
     const payment = await tx.payment.findUnique({
       where: { providerRef: input.providerRef },
-      include: { order: { include: { package: true } } },
+      include: { order: true },
     });
     if (!payment) return { kind: "unknown" as const };
     if (payment.status === "PAID") return { kind: "duplicate" as const };
@@ -144,20 +144,28 @@ export async function markPaymentSucceeded(input: {
       data: { status: "PAID", transactionId: input.transactionId, channel: input.channel },
     });
     const now = new Date();
-    const pkg = payment.order.package;
+    // Delivery terms frozen at order time (packages and custom offers alike).
+    const terms = payment.order.scopeSnapshot as Pick<
+      OrderSnapshot,
+      "deliveryValue" | "deliveryUnit"
+    >;
     const order = await tx.order.update({
       where: { id: payment.orderId },
       data: {
         paymentStatus: "PAID",
         // Requirements are collected at checkout, so paid orders start straight away (PRD §5).
         status: payment.order.status === "PENDING_PAYMENT" ? "IN_PROGRESS" : payment.order.status,
-        dueAt: pkg ? dueDateFrom(now, pkg.deliveryValue, pkg.deliveryUnit) : payment.order.dueAt,
+        dueAt: terms?.deliveryValue
+          ? dueDateFrom(now, terms.deliveryValue, terms.deliveryUnit)
+          : payment.order.dueAt,
       },
       include: {
         client: { select: { email: true, name: true } },
         service: { select: { title: true } },
       },
     });
+    // An order from a custom offer: bump the offer so chat cards show "paid".
+    await tx.customOffer.updateMany({ where: { orderId: order.id }, data: { updatedAt: now } });
     // Distinct timestamps keep the timeline order stable (payment, then work started).
     await tx.orderEvent.createMany({
       data: [

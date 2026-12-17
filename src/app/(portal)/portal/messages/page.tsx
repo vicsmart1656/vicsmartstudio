@@ -3,7 +3,12 @@ import { Suspense } from "react";
 import { Thread } from "@/components/messages/thread";
 import { conversationFor, markRead, threadMessages } from "@/lib/messages";
 import { requireClient } from "@/lib/session";
-import { pollClientMessages, sendClientMessage } from "./actions";
+import {
+  acceptClientOffer,
+  declineClientOffer,
+  pollClientMessages,
+  sendClientMessage,
+} from "./actions";
 
 export const metadata: Metadata = { title: "Messages" };
 
@@ -47,6 +52,7 @@ async function ClientThread() {
       placeholder="Write a message to Victor"
       send={sendClientMessage}
       poll={pollClientMessages}
+      offerActions={{ accept: acceptClientOffer, decline: declineClientOffer }}
     />
   );
 }

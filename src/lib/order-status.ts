@@ -92,7 +92,9 @@ export type OrderSnapshot = {
   serviceTitle: string;
   serviceSlug: string;
   billing: "ONE_TIME" | "MONTHLY";
-  packageTier: "BASIC" | "STANDARD" | "PREMIUM";
+  /** Made from a custom offer in chat (no package tier). */
+  custom?: boolean;
+  packageTier: "BASIC" | "STANDARD" | "PREMIUM" | null;
   packageTitle: string;
   packageDescription: string;
   priceCents: number;

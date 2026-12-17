@@ -1,6 +1,8 @@
 "use server";
 
 import { FileError } from "@/lib/files";
+import { acceptOffer, declineOffer, offerUpdates, OfferError } from "@/lib/offers";
+import { openCheckout } from "@/lib/orders";
 import {
   conversationFor,
   findConversation,
@@ -30,13 +32,57 @@ export async function sendClientMessage(body: string, attachmentIds: string[] = 
   }
 }
 
-/** Polling: new messages since `after`; also marks the thread read. */
-export async function pollClientMessages(after: string | null) {
+/** Polling: new messages since `after`, offer changes since `offersAfter`; marks the thread read. */
+export async function pollClientMessages(after: string | null, offersAfter: string | null) {
   const { user } = await requireClient("/portal/messages");
   const convo = await findConversation(user.id);
-  if (!convo) return [];
-  const since = after ? new Date(after) : undefined;
-  const messages = await threadMessages(convo.id, since && !isNaN(+since) ? { after: since } : {});
+  if (!convo) return { messages: [], offers: [] };
+  const since = validDate(after);
+  const [messages, offers] = await Promise.all([
+    threadMessages(convo.id, since ? { after: since } : {}),
+    offerUpdates(convo.id, validDate(offersAfter) ?? new Date(0)),
+  ]);
   if (messages.some((m) => m.fromStudio)) await markRead(convo.id, "client");
-  return messages;
+  return { messages, offers };
+}
+
+/** Accept a custom offer: creates the order, then returns where to pay. */
+export async function acceptClientOffer(
+  offerId: string,
+): Promise<{ url?: string; error?: string }> {
+  const { user } = await requireClient("/portal/messages");
+  let orderId: string;
+  try {
+    const order = await acceptOffer(String(offerId), user);
+    if (order.paymentStatus === "PAID") return { url: `/portal/orders/${order.id}` };
+    orderId = order.id;
+  } catch (err) {
+    if (err instanceof OfferError) return { error: err.message };
+    console.error("[offer accept]", err);
+    return { error: "Couldn't accept the offer. Please try again." };
+  }
+  try {
+    return { url: await openCheckout(orderId) };
+  } catch (err) {
+    if (!(err instanceof Error && err.message === "PAYMENTS_DISABLED"))
+      console.error("[offer checkout]", err);
+    // The order exists; its page explains what happens next and offers a retry.
+    return { url: `/portal/orders/${orderId}?checkout=error` };
+  }
+}
+
+export async function declineClientOffer(offerId: string) {
+  const { user } = await requireClient("/portal/messages");
+  try {
+    return { offer: await declineOffer(String(offerId), user) };
+  } catch (err) {
+    if (err instanceof OfferError) return { error: err.message };
+    console.error("[offer decline]", err);
+    return { error: "Couldn't decline the offer. Please try again." };
+  }
+}
+
+function validDate(iso: string | null) {
+  const d = iso ? new Date(iso) : null;
+  return d && !isNaN(+d) ? d : undefined;
 }

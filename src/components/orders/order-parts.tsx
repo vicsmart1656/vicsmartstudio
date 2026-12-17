@@ -10,7 +10,7 @@ import {
   type OrderSnapshot,
   type OrderStatus,
 } from "@/lib/order-status";
-import { deliveryLabel, packageLabel, tierLabels } from "@/lib/services";
+import { deliveryLabel, scopeLabel, tierLabels } from "@/lib/services";
 
 /* ------------------------------------------------------------- Cards */
 
@@ -53,9 +53,11 @@ export function OrderScope({
     <Card title="Order details">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 type-body-sm">
         <div className="col-span-2 flex flex-col gap-0.5">
-          <dt className="text-on-surface-variant">Package</dt>
+          <dt className="text-on-surface-variant">
+            {snapshot.custom ? "Custom offer" : "Package"}
+          </dt>
           <dd className="type-title-md text-on-surface">
-            {packageLabel(snapshot.packageTier, snapshot.packageTitle)}
+            {snapshot.custom ? snapshot.packageTitle : scopeLabel(snapshot)}
           </dd>
         </div>
         <div className="flex flex-col gap-0.5">
@@ -261,7 +263,8 @@ export function OrderList({ orders, hrefBase }: { orders: OrderRow[]; hrefBase: 
                   {s.serviceTitle}
                 </span>
                 <span className="type-mono-sm text-on-surface-variant">
-                  {o.orderCode} · {tierLabels[s.packageTier]}
+                  {o.orderCode} ·{" "}
+                  {s.custom || !s.packageTier ? "Custom offer" : tierLabels[s.packageTier]}
                   {o.clientName && ` · ${o.clientName}`}
                 </span>
               </div>

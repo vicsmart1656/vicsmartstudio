@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
 import type { OrderSnapshot } from "@/lib/order-status";
 import { paymentsMode } from "@/lib/paystack";
-import { packageLabel } from "@/lib/services";
+import { scopeLabel } from "@/lib/services";
 import { requireClient } from "@/lib/session";
 import { simulatePayment } from "../actions";
 
@@ -59,7 +59,7 @@ async function SimulatedPayment({
           <div className="flex justify-between gap-4">
             <dt className="text-on-surface-variant">Item</dt>
             <dd className="text-right text-on-surface">
-              {snapshot.serviceTitle} · {packageLabel(snapshot.packageTier, snapshot.packageTitle)}
+              {snapshot.serviceTitle} · {scopeLabel(snapshot)}
             </dd>
           </div>
           <div className="flex justify-between gap-4">

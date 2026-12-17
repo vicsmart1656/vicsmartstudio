@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { attachable, toFileView, type FileView } from "@/lib/files";
 import { notify, notifyStudio } from "@/lib/notifications";
+import { offerInclude, toOfferView, type OfferView } from "@/lib/offers";
 import { siteUrl } from "@/lib/paystack";
 
 export const MESSAGE_MAX = 5000;
@@ -13,24 +14,29 @@ export type ThreadMessage = {
   fromStudio: boolean;
   createdAt: string;
   attachments: FileView[];
+  /** A custom offer card sent by the studio. */
+  offer: OfferView | null;
 };
 
 const withFiles = {
   attachments: { where: { status: "READY" as const }, orderBy: { createdAt: "asc" as const } },
+  offer: { include: offerInclude },
 };
 
-const toThread = (m: {
+export const toThread = (m: {
   id: string;
   body: string;
   fromStudio: boolean;
   createdAt: Date;
   attachments: { id: string; name: string; sizeBytes: bigint; contentType: string }[];
+  offer: Parameters<typeof toOfferView>[0] | null;
 }): ThreadMessage => ({
   id: m.id,
   body: m.body,
   fromStudio: m.fromStudio,
   createdAt: m.createdAt.toISOString(),
   attachments: m.attachments.map(toFileView),
+  offer: m.offer ? toOfferView(m.offer) : null,
 });
 
 /** Every client has exactly one thread with the studio, created on first use. */

@@ -14,16 +14,18 @@ import { FileLink, UploadChip } from "@/components/files/file-chip";
 import { useUploads } from "@/components/files/use-uploads";
 import { refreshUnread } from "@/components/layout/unread-store";
 import { cn } from "@/lib/cn";
+import type { ThreadMessage } from "@/lib/messages";
+import type { OfferView } from "@/lib/offers";
+import { OfferCard, type OfferActions } from "./offer-card";
+import { OfferDialog, type OfferComposer } from "./offer-dialog";
 
-export type ThreadMessage = {
-  id: string;
-  body: string;
-  fromStudio: boolean;
-  createdAt: string;
-  attachments: { id: string; name: string; sizeBytes: number; contentType: string }[];
-};
+export type { ThreadMessage };
 
 type SendResult = { message?: ThreadMessage; error?: string };
+type PollResult = {
+  messages: ThreadMessage[];
+  offers: { messageId: string; offer: OfferView }[];
+};
 
 const POLL_MS = 4000;
 const URL_RE = /(https?:\/\/[^\s<]+[^\s<.,;:!?)\]"'])/g;
@@ -41,15 +43,21 @@ export function Thread({
   send,
   poll,
   uploadTarget,
+  offerActions,
+  offerComposer,
 }: {
   initial: ThreadMessage[];
   viewer: "client" | "studio";
   otherName: string;
   placeholder: string;
   send: (body: string, attachmentIds: string[]) => Promise<SendResult>;
-  poll: (afterIso: string | null) => Promise<ThreadMessage[]>;
+  poll: (afterIso: string | null, offersAfterIso: string | null) => Promise<PollResult>;
   /** Studio side: the client whose space uploads go to. */
   uploadTarget?: string;
+  /** Accept/decline (client) or withdraw (studio) on offer cards. */
+  offerActions?: OfferActions;
+  /** Studio side: the "Create offer" button and form. */
+  offerComposer?: OfferComposer;
 }) {
   const uploads = useUploads("message", uploadTarget);
   const picker = useRef<HTMLInputElement>(null);
@@ -61,6 +69,19 @@ export function Thread({
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const latest = useRef(initial.at(-1)?.createdAt ?? null);
+  // Offer cards change after they're sent (accepted, declined...): track those separately.
+  const offersSeen = useRef(
+    initial.reduce<string | null>(
+      (max, m) => (m.offer && (!max || m.offer.updatedAt > max) ? m.offer.updatedAt : max),
+      null,
+    ),
+  );
+
+  const updateOffer = useCallback((messageId: string, offer: OfferView) => {
+    setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, offer } : m)));
+    if (!offersSeen.current || offer.updatedAt > offersSeen.current)
+      offersSeen.current = offer.updatedAt;
+  }, []);
 
   const merge = useCallback((incoming: ThreadMessage[]) => {
     if (!incoming.length) return;
@@ -80,10 +101,11 @@ export function Thread({
     const tick = async () => {
       if (document.visibilityState === "visible") {
         try {
-          const fresh = await poll(latest.current);
-          merge(fresh);
+          const fresh = await poll(latest.current, offersSeen.current);
+          merge(fresh.messages);
+          for (const u of fresh.offers) updateOffer(u.messageId, u.offer);
           // Polling marks the thread read: update the top-bar badge.
-          if (fresh.length) void refreshUnread();
+          if (fresh.messages.length) void refreshUnread();
         } catch {
           // Offline or server busy: try again next tick.
         }
@@ -95,7 +117,7 @@ export function Thread({
       stopped = true;
       clearTimeout(timer);
     };
-  }, [merge, poll]);
+  }, [merge, poll, updateOffer]);
 
   // Keep the newest message in view unless the reader scrolled up.
   useLayoutEffect(() => {
@@ -179,13 +201,40 @@ export function Thread({
           const day = mounted ? dayLabel(m.createdAt) : "";
           const newDay = mounted && (i === 0 || dayLabel(messages[i - 1].createdAt) !== day);
           const own = mine(m);
+          const dayChip = newDay && (
+            <p className="my-2 self-center rounded-full bg-surface-container-low px-3 py-1 type-label-md text-on-surface-variant">
+              {day}
+            </p>
+          );
+          if (m.offer)
+            return (
+              <Fragment key={m.id}>
+                {dayChip}
+                <div
+                  className={cn(
+                    "flex w-full max-w-md flex-col gap-1",
+                    own ? "self-end" : "self-start",
+                  )}
+                >
+                  <OfferCard
+                    offer={m.offer}
+                    viewer={viewer}
+                    actions={offerActions}
+                    mounted={mounted}
+                    onChange={(o) => updateOffer(m.id, o)}
+                  />
+                  <time
+                    dateTime={m.createdAt}
+                    className={cn("type-body-sm text-on-surface-variant", own && "text-right")}
+                  >
+                    {mounted ? timeLabel(m.createdAt) : "\u00a0"}
+                  </time>
+                </div>
+              </Fragment>
+            );
           return (
             <Fragment key={m.id}>
-              {newDay && (
-                <p className="my-2 self-center rounded-full bg-surface-container-low px-3 py-1 type-label-md text-on-surface-variant">
-                  {day}
-                </p>
-              )}
+              {dayChip}
               <div
                 className={cn(
                   "flex max-w-[85%] items-end gap-2 sm:max-w-[70%]",
@@ -294,6 +343,16 @@ export function Thread({
           >
             <Paperclip aria-hidden className="size-5" />
           </button>
+          {offerComposer && (
+            <OfferDialog
+              composer={offerComposer}
+              clientName={otherName}
+              onSent={(message) => {
+                stick.current = true;
+                merge([message]);
+              }}
+            />
+          )}
           <label htmlFor="composer" className="sr-only">
             Message
           </label>

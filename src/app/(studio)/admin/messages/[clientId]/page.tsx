@@ -11,7 +11,12 @@ import { formatDate } from "@/lib/format";
 import { conversationFor, markRead, threadMessages } from "@/lib/messages";
 import type { OrderSnapshot } from "@/lib/order-status";
 import { requireAdmin } from "@/lib/session";
-import { pollStudioMessages, sendStudioMessage } from "../actions";
+import {
+  pollStudioMessages,
+  sendStudioMessage,
+  sendStudioOffer,
+  withdrawStudioOffer,
+} from "../actions";
 
 export const metadata: Metadata = { title: "Conversation · Studio" };
 
@@ -44,7 +49,15 @@ async function AdminThread({ params }: Pick<PageProps<"/admin/messages/[clientId
   });
   if (!client) notFound();
   const convo = await conversationFor(client.id);
-  const [messages] = await Promise.all([threadMessages(convo.id), markRead(convo.id, "studio")]);
+  const [messages, services] = await Promise.all([
+    threadMessages(convo.id),
+    db.service.findMany({
+      where: { status: { in: ["ACTIVE", "PAUSED", "DRAFT"] } },
+      orderBy: [{ status: "asc" }, { sortOrder: "asc" }],
+      select: { id: true, title: true },
+    }),
+    markRead(convo.id, "studio"),
+  ]);
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -58,6 +71,8 @@ async function AdminThread({ params }: Pick<PageProps<"/admin/messages/[clientId
           send={sendStudioMessage.bind(null, client.id)}
           poll={pollStudioMessages.bind(null, client.id)}
           uploadTarget={client.id}
+          offerActions={{ withdraw: withdrawStudioOffer }}
+          offerComposer={{ services, send: sendStudioOffer.bind(null, client.id) }}
         />
       </div>
       <aside className="flex flex-col gap-6 lg:col-span-4 lg:pt-12">

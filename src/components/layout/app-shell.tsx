@@ -1,6 +1,7 @@
-import { ExternalLink, LogOut } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { StudioNav } from "@/components/layout/studio-nav";
+import { UserMenu } from "@/components/layout/user-menu";
 import { NotificationBell } from "@/components/notifications/notification-popup";
 import { ButtonLink } from "@/components/ui/button";
 
@@ -52,13 +53,7 @@ export function AppShell({
           <NotificationBell
             href={area === "studio" ? "/admin/notifications" : "/portal/notifications"}
           />
-          <ButtonLink
-            href="/logout"
-            variant="ghost"
-            leadingIcon={<LogOut aria-hidden className="size-4" />}
-          >
-            Log Out
-          </ButtonLink>
+          <UserMenu />
         </div>
       </header>
       <main id="main" className="page-container flex-1 py-8 lg:py-10">

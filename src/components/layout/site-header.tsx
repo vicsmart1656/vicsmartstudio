@@ -7,6 +7,7 @@ import { Menu, X } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { ButtonLink } from "@/components/ui/button";
 import { primaryNav } from "@/content/site";
+import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
 
 export function SiteHeader() {
@@ -37,6 +38,14 @@ export function SiteHeader() {
 
   const isCurrent = (href: string) => href === pathname;
 
+  // Signed-in visitors get a way back to their account instead of Login / Get Started.
+  const { data: session, isPending } = authClient.useSession();
+  const accountHref = session
+    ? session.user.role === "ADMIN"
+      ? "/admin/dashboard"
+      : "/portal/dashboard"
+    : null;
+
   return (
     <header className="sticky top-0 z-40 border-b border-outline-variant bg-surface-container-lowest">
       <div className="page-container flex h-16 items-center justify-between gap-4">
@@ -58,13 +67,24 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
-          <ButtonLink href="/login" variant="ghost">
-            Login
-          </ButtonLink>
-          <ButtonLink href="/signup" className="px-6">
-            Get Started
-          </ButtonLink>
+        <div
+          className={cn("hidden items-center gap-2 lg:flex", isPending && "invisible")}
+          aria-hidden={isPending || undefined}
+        >
+          {accountHref ? (
+            <ButtonLink href={accountHref} className="px-6">
+              My Dashboard
+            </ButtonLink>
+          ) : (
+            <>
+              <ButtonLink href="/login" variant="ghost">
+                Login
+              </ButtonLink>
+              <ButtonLink href="/signup" className="px-6">
+                Get Started
+              </ButtonLink>
+            </>
+          )}
         </div>
 
         <button
@@ -101,12 +121,24 @@ export function SiteHeader() {
             </Link>
           ))}
           <div className="flex items-center gap-2 border-t border-outline-variant pt-2">
-            <ButtonLink href="/login" variant="secondary" className="flex-1 border-outline-variant">
-              Login
-            </ButtonLink>
-            <ButtonLink href="/signup" className="flex-1">
-              Get Started
-            </ButtonLink>
+            {accountHref ? (
+              <ButtonLink href={accountHref} className="flex-1">
+                My Dashboard
+              </ButtonLink>
+            ) : (
+              <>
+                <ButtonLink
+                  href="/login"
+                  variant="secondary"
+                  className="flex-1 border-outline-variant"
+                >
+                  Login
+                </ButtonLink>
+                <ButtonLink href="/signup" className="flex-1">
+                  Get Started
+                </ButtonLink>
+              </>
+            )}
           </div>
         </nav>
       </div>

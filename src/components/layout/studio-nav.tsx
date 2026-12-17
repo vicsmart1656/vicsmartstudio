@@ -20,7 +20,7 @@ const portalLinks: NavLink[] = [
   { href: "/portal/dashboard", label: "Dashboard" },
   { href: "/portal/orders", label: "Orders" },
   { href: "/portal/messages", label: "Messages", badge: "messages" },
-  { href: "/services", label: "Services" },
+  { href: "/portal/services", label: "Services" },
 ];
 
 /** Top navigation for the signed-in areas, with unread badges. */

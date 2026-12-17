@@ -66,7 +66,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/portal/orders">, "searc
       ) : (
         <EmptyState>
           <p>No {TABS[tab].label.toLowerCase()} orders.</p>
-          {tab === "active" && <ButtonLink href="/services">Browse services</ButtonLink>}
+          {tab === "active" && <ButtonLink href="/portal/services">Browse services</ButtonLink>}
         </EmptyState>
       )}
     </div>

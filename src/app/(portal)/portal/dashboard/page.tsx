@@ -92,7 +92,7 @@ async function Dashboard() {
           </p>
         </div>
         {total > 0 && (
-          <ButtonLink href="/services" variant="secondary">
+          <ButtonLink href="/portal/services" variant="secondary">
             Order a service
           </ButtonLink>
         )}
@@ -166,7 +166,7 @@ async function Dashboard() {
               </p>
             </div>
             <Link
-              href="/services"
+              href="/portal/services"
               className="flex shrink-0 items-center gap-1 rounded-sm type-label-lg text-primary focus-ring hover:underline"
             >
               See all services
@@ -179,6 +179,7 @@ async function Dashboard() {
                 <GigCard
                   gig={{
                     slug: s.slug,
+                    href: `/portal/services/${s.slug}`,
                     title: s.title,
                     tagline: s.tagline,
                     categoryLabel: categoryLabels[s.category],
@@ -234,7 +235,10 @@ function FirstProject() {
             You haven&apos;t ordered yet. Ordering takes about two minutes:
           </p>
         </div>
-        <ButtonLink href="/services" trailingIcon={<ArrowRight aria-hidden className="size-4" />}>
+        <ButtonLink
+          href="/portal/services"
+          trailingIcon={<ArrowRight aria-hidden className="size-4" />}
+        >
           Browse services
         </ButtonLink>
       </div>

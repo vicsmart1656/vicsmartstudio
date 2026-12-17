@@ -48,7 +48,7 @@ async function Checkout({
   return (
     <div className="flex flex-col gap-6">
       <Link
-        href={`/services/${service.slug}`}
+        href={`/portal/services/${service.slug}`}
         className="flex items-center gap-1 self-start rounded-sm type-label-lg text-on-surface-variant focus-ring hover:text-primary"
       >
         <ChevronLeft aria-hidden className="size-4" />

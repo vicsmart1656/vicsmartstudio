@@ -18,6 +18,8 @@ export type GigCardData = {
   currency: string;
   delivery: string;
   monthly: boolean;
+  /** Where the card opens; defaults to the public service page. */
+  href?: string;
 };
 
 /**
@@ -64,7 +66,7 @@ export function GigCard({ gig, priority = false }: { gig: GigCardData; priority?
         </p>
         <h3 className="type-title-md font-display text-on-surface group-hover:text-primary">
           <Link
-            href={`/services/${gig.slug}`}
+            href={gig.href ?? `/services/${gig.slug}`}
             className="outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-primary"
           >
             {gig.title}

@@ -2,6 +2,7 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { audit } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { attachable, FileError } from "@/lib/files";
 import { formatMoney } from "@/lib/format";
 import { notify, notifyStudio } from "@/lib/notifications";
 import type { OrderStatus } from "@/lib/order-status";
@@ -248,9 +249,28 @@ export async function applyOrderAction(
   actor: { id: string; role: "ADMIN" | "CLIENT" },
   action: OrderAction,
   note?: string,
+  /** Deliveries: uploaded deliverable files for this order. */
+  fileIds?: unknown,
 ) {
   const rule = transitions[action];
   if (rule.by !== actor.role) throw new OrderActionError("You can't do that on this order.");
+
+  let files: string[] = [];
+  if (action === "deliver" && fileIds) {
+    const owner = await db.order.findUnique({ where: { id: orderId }, select: { clientId: true } });
+    if (!owner) throw new OrderActionError("Order not found.");
+    try {
+      files = await attachable(fileIds, {
+        uploaderId: actor.id,
+        ownerClientId: owner.clientId,
+        kind: "DELIVERABLE",
+        orderId,
+      });
+    } catch (err) {
+      if (err instanceof FileError) throw new OrderActionError(err.message);
+      throw err;
+    }
+  }
 
   const order = await db.$transaction(async (tx) => {
     const current = await tx.order.findUnique({ where: { id: orderId } });
@@ -278,14 +298,20 @@ export async function applyOrderAction(
         service: { select: { title: true } },
       },
     });
-    await tx.orderEvent.create({
+    const evt = await tx.orderEvent.create({
       data: {
         orderId,
         actorId: actor.id,
         eventType: rule.event,
-        metadata: note ? { note } : undefined,
+        metadata: note || files.length ? { ...(note && { note }), files: files.length } : undefined,
       },
     });
+    if (files.length) {
+      await tx.fileAsset.updateMany({
+        where: { id: { in: files } },
+        data: { orderEventId: evt.id },
+      });
+    }
     return updated;
   });
 

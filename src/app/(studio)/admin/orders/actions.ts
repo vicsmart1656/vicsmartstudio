@@ -11,14 +11,23 @@ export async function adminOrderAction(
   orderId: string,
   action: "deliver" | "cancel",
   note: string,
+  fileIds: string[] = [],
 ): Promise<ActionResult> {
   const { user } = await requireAdmin();
   const text = note.trim().slice(0, 8000);
-  if (action === "deliver" && text.length < 10) {
-    return { error: "Add a delivery message: what's included and where to find the files." };
+  if (action === "deliver" && text.length < 10 && fileIds.length === 0) {
+    return {
+      error: "Attach the files or add a delivery message (what's included, where to find it).",
+    };
   }
   try {
-    await applyOrderAction(orderId, { id: user.id, role: "ADMIN" }, action, text || undefined);
+    await applyOrderAction(
+      orderId,
+      { id: user.id, role: "ADMIN" },
+      action,
+      text || undefined,
+      action === "deliver" ? fileIds : undefined,
+    );
   } catch (err) {
     if (err instanceof OrderActionError) return { error: err.message };
     console.error("[admin order action]", err);

@@ -1,5 +1,6 @@
 "use server";
 
+import { FileError } from "@/lib/files";
 import {
   conversationFor,
   findConversation,
@@ -9,18 +10,21 @@ import {
 } from "@/lib/messages";
 import { requireClient } from "@/lib/session";
 
-export async function sendClientMessage(body: string) {
+export async function sendClientMessage(body: string, attachmentIds: string[] = []) {
   const { user } = await requireClient("/portal/messages");
-  if (typeof body !== "string" || !body.trim()) return { error: "Write a message first." };
+  if (typeof body !== "string") return { error: "Write a message first." };
+  if (!body.trim() && !attachmentIds.length) return { error: "Write a message or attach a file." };
   const convo = await conversationFor(user.id);
   try {
     const message = await sendMessage({
       conversationId: convo.id,
       sender: { id: user.id, name: user.name, role: "CLIENT" },
       body,
+      attachmentIds,
     });
     return { message };
   } catch (err) {
+    if (err instanceof FileError) return { error: err.message };
     console.error("[message]", err);
     return { error: "Couldn't send. Please try again." };
   }

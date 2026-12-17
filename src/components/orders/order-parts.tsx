@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Check, ChevronRight, Clock, PackageCheck, RefreshCw } from "lucide-react";
+import { Check, ChevronRight, Clock, PackageCheck, Paperclip, RefreshCw } from "lucide-react";
+import { FileLink } from "@/components/files/file-chip";
 import { OrderStatusBadge } from "@/components/orders/status-badge";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -124,7 +125,19 @@ export function BriefAnswers({ answers }: { answers: BriefAnswer[] }) {
 }
 
 /** Latest delivery message, highlighted while the client reviews it. */
-export function DeliveryNote({ note, at }: { note: string; at: Date }) {
+type StoredFile = { id: string; name: string; sizeBytes: bigint | number; contentType: string };
+const view = (f: StoredFile) => ({ ...f, sizeBytes: Number(f.sizeBytes) });
+
+/** Latest delivery: Victor's note and the delivered files. */
+export function DeliveryNote({
+  note,
+  at,
+  files = [],
+}: {
+  note?: string;
+  at: Date;
+  files?: StoredFile[];
+}) {
   return (
     <Card className="border-primary/40 bg-primary-container/15">
       <div className="flex items-center gap-2">
@@ -132,7 +145,16 @@ export function DeliveryNote({ note, at }: { note: string; at: Date }) {
         <h2 className="type-title-lg text-on-surface">Delivery</h2>
         <span className="ml-auto type-body-sm text-on-surface-variant">{formatDate(at, true)}</span>
       </div>
-      <p className="type-body-md whitespace-pre-line text-on-surface">{note}</p>
+      {note && <p className="type-body-md whitespace-pre-line text-on-surface">{note}</p>}
+      {files.length > 0 && (
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {files.map((f) => (
+            <li key={f.id} className="min-w-0">
+              <FileLink file={view(f)} />
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }
@@ -143,6 +165,7 @@ export type TimelineEvent = {
   createdAt: Date;
   metadata: unknown;
   actorName?: string | null;
+  files?: StoredFile[];
 };
 
 export function OrderTimeline({ events }: { events: TimelineEvent[] }) {
@@ -180,6 +203,22 @@ export function OrderTimeline({ events }: { events: TimelineEvent[] }) {
                   <p className="mt-1 rounded-sm bg-surface-container-low px-3 py-2 type-body-sm whitespace-pre-line text-on-surface">
                     {note}
                   </p>
+                )}
+                {e.files && e.files.length > 0 && (
+                  <ul className="mt-1 flex flex-col gap-1">
+                    {e.files.map((f) => (
+                      <li key={f.id}>
+                        <a
+                          href={`/api/files/${f.id}`}
+                          download
+                          className="flex items-center gap-1.5 rounded-sm type-body-sm text-primary focus-ring hover:underline"
+                        >
+                          <Paperclip aria-hidden className="size-3.5 shrink-0" />
+                          <span className="truncate">{f.name}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
             </li>

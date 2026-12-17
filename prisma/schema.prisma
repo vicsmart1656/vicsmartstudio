@@ -53,6 +53,8 @@ model User {
   conversation  Conversation?  @relation("ClientConversation")
   messages      Message[]
   notifications Notification[]
+  uploads       FileAsset[]    @relation("FileUploader")
+  clientFiles   FileAsset[]    @relation("FileOwner")
 
   @@map("users")
 }
@@ -289,6 +291,7 @@ model Order {
 
   events   OrderEvent[]
   payments Payment[]
+  files    FileAsset[]
 
   @@index([clientId, status])
   @@index([status, dueAt])
@@ -306,6 +309,9 @@ model OrderEvent {
   source    String   @default("app")
   metadata  Json?
   createdAt DateTime @default(now())
+
+  /// Files sent with this event (a delivery).
+  files FileAsset[]
 
   @@index([orderId, createdAt])
   @@map("order_events")
@@ -448,8 +454,11 @@ model Message {
   sender         User?        @relation(fields: [senderId], references: [id], onDelete: SetNull)
   /// True when sent by the studio (admin); kept even if the sender account is removed.
   fromStudio     Boolean      @default(false)
-  body           String
+  /// May be empty when the message is only attachments.
+  body           String       @default("")
   createdAt      DateTime     @default(now())
+
+  attachments FileAsset[]
 
   @@index([conversationId, createdAt])
   @@map("messages")
@@ -473,4 +482,50 @@ model Notification {
   @@index([userId, readAt, createdAt])
   @@index([userId, groupKey])
   @@map("notifications")
+}
+
+// ────────────────────────────────────────────────────────── Files (M5)
+
+enum FileStatus {
+  /// Upload URL issued; bytes not confirmed yet.
+  PENDING
+  READY
+}
+
+enum FileKind {
+  /// Shared in the chat (either side).
+  ATTACHMENT
+  /// Sent by the studio as part of a delivery.
+  DELIVERABLE
+}
+
+/// A stored file (S3-compatible storage, or local disk in development).
+/// Access: the owning client and admins only, through /api/files/[id].
+model FileAsset {
+  id            String      @id @default(cuid())
+  /// Object key in the bucket, e.g. clients/<clientId>/<fileId>/<name>.
+  key           String      @unique
+  name          String
+  contentType   String
+  sizeBytes     BigInt
+  status        FileStatus  @default(PENDING)
+  kind          FileKind
+  /// The client whose space this file lives in (decides who may open it).
+  ownerClientId String
+  ownerClient   User        @relation("FileOwner", fields: [ownerClientId], references: [id], onDelete: Cascade)
+  uploaderId    String?
+  uploader      User?       @relation("FileUploader", fields: [uploaderId], references: [id], onDelete: SetNull)
+  messageId     String?
+  message       Message?    @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  orderId       String?
+  order         Order?      @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  orderEventId  String?
+  orderEvent    OrderEvent? @relation(fields: [orderEventId], references: [id], onDelete: SetNull)
+  createdAt     DateTime    @default(now())
+
+  @@index([ownerClientId, createdAt])
+  @@index([messageId])
+  @@index([orderId])
+  @@index([orderEventId])
+  @@map("files")
 }

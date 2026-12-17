@@ -80,7 +80,10 @@ async function ClientOrder({
     include: {
       events: {
         orderBy: { createdAt: "desc" },
-        include: { actor: { select: { name: true, role: true } } },
+        include: {
+          actor: { select: { name: true, role: true } },
+          files: { where: { status: "READY" }, orderBy: { createdAt: "asc" } },
+        },
       },
     },
   });
@@ -156,8 +159,8 @@ async function ClientOrder({
               revisionsLeft={Math.max(0, order.revisionsAllowed - order.revisionsUsed)}
             />
           )}
-          {deliveryNote && delivery && order.status !== "PENDING_PAYMENT" && (
-            <DeliveryNote note={deliveryNote} at={delivery.createdAt} />
+          {delivery && order.status !== "PENDING_PAYMENT" && (
+            <DeliveryNote note={deliveryNote} at={delivery.createdAt} files={delivery.files} />
           )}
           <BriefAnswers answers={briefAnswers(order.briefData)} />
         </div>

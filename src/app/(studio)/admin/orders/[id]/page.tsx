@@ -37,7 +37,10 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[id]">, "par
       payments: { orderBy: { createdAt: "desc" } },
       events: {
         orderBy: { createdAt: "desc" },
-        include: { actor: { select: { name: true } } },
+        include: {
+          actor: { select: { name: true } },
+          files: { where: { status: "READY" }, orderBy: { createdAt: "asc" } },
+        },
       },
     },
   });
@@ -92,7 +95,9 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[id]">, "par
           {canDeliver && order.paymentStatus === "PAID" && (
             <DeliverForm orderId={order.id} isRevision={order.status === "REVISION_REQUESTED"} />
           )}
-          {deliveryNote && delivery && <DeliveryNote note={deliveryNote} at={delivery.createdAt} />}
+          {delivery && (
+            <DeliveryNote note={deliveryNote} at={delivery.createdAt} files={delivery.files} />
+          )}
           <BriefAnswers answers={briefAnswers(order.briefData)} />
         </div>
 

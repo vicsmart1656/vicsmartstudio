@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
+import { FileError } from "@/lib/files";
 import {
   conversationFor,
   findConversation,
@@ -18,9 +19,14 @@ async function clientThread(clientId: string) {
   return client ? conversationFor(client.id) : null;
 }
 
-export async function sendStudioMessage(clientId: string, body: string) {
+export async function sendStudioMessage(
+  clientId: string,
+  body: string,
+  attachmentIds: string[] = [],
+) {
   const { user } = await requireAdmin();
-  if (typeof body !== "string" || !body.trim()) return { error: "Write a message first." };
+  if (typeof body !== "string") return { error: "Write a message first." };
+  if (!body.trim() && !attachmentIds.length) return { error: "Write a message or attach a file." };
   const convo = await clientThread(clientId);
   if (!convo) return { error: "This client no longer exists." };
   try {
@@ -28,9 +34,11 @@ export async function sendStudioMessage(clientId: string, body: string) {
       conversationId: convo.id,
       sender: { id: user.id, name: user.name, role: "ADMIN" },
       body,
+      attachmentIds,
     });
     return { message };
   } catch (err) {
+    if (err instanceof FileError) return { error: err.message };
     console.error("[message]", err);
     return { error: "Couldn't send. Please try again." };
   }

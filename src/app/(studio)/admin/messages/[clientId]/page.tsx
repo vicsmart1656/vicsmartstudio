@@ -57,6 +57,7 @@ async function AdminThread({ params }: Pick<PageProps<"/admin/messages/[clientId
           placeholder={`Write to ${client.name.split(" ")[0]}`}
           send={sendStudioMessage.bind(null, client.id)}
           poll={pollStudioMessages.bind(null, client.id)}
+          uploadTarget={client.id}
         />
       </div>
       <aside className="flex flex-col gap-6 lg:col-span-4 lg:pt-12">

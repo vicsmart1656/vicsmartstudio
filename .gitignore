@@ -42,3 +42,6 @@ next-env.d.ts
 
 !.env.example
 /src/generated/
+
+# Local file storage (development uploads)
+/.uploads

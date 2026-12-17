@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { attachable, toFileView, type FileView } from "@/lib/files";
 import { notify, notifyStudio } from "@/lib/notifications";
 import { siteUrl } from "@/lib/paystack";
 
@@ -11,13 +12,25 @@ export type ThreadMessage = {
   body: string;
   fromStudio: boolean;
   createdAt: string;
+  attachments: FileView[];
 };
 
-const toThread = (m: { id: string; body: string; fromStudio: boolean; createdAt: Date }) => ({
+const withFiles = {
+  attachments: { where: { status: "READY" as const }, orderBy: { createdAt: "asc" as const } },
+};
+
+const toThread = (m: {
+  id: string;
+  body: string;
+  fromStudio: boolean;
+  createdAt: Date;
+  attachments: { id: string; name: string; sizeBytes: bigint; contentType: string }[];
+}): ThreadMessage => ({
   id: m.id,
   body: m.body,
   fromStudio: m.fromStudio,
   createdAt: m.createdAt.toISOString(),
+  attachments: m.attachments.map(toFileView),
 });
 
 /** Every client has exactly one thread with the studio, created on first use. */
@@ -39,6 +52,7 @@ export async function threadMessages(
       where: { conversationId, createdAt: { gt: opts.after } },
       orderBy: { createdAt: "asc" },
       take: 200,
+      include: withFiles,
     });
     return rows.map(toThread);
   }
@@ -46,6 +60,7 @@ export async function threadMessages(
     where: { conversationId, ...(opts.before && { createdAt: { lt: opts.before } }) },
     orderBy: { createdAt: "desc" },
     take: PAGE,
+    include: withFiles,
   });
   return rows.reverse().map(toThread);
 }
@@ -80,15 +95,33 @@ export async function sendMessage(input: {
   conversationId: string;
   sender: { id: string; name: string; role: "ADMIN" | "CLIENT" };
   body: string;
+  /** Uploaded, unattached file ids (checked here). */
+  attachmentIds?: unknown;
 }) {
   const body = input.body.trim().slice(0, MESSAGE_MAX);
-  if (!body) throw new Error("EMPTY");
+  const thread = await db.conversation.findUniqueOrThrow({
+    where: { id: input.conversationId },
+    select: { clientId: true },
+  });
+  const fileIds = await attachable(input.attachmentIds, {
+    uploaderId: input.sender.id,
+    ownerClientId: thread.clientId,
+    kind: "ATTACHMENT",
+  });
+  if (!body && fileIds.length === 0) throw new Error("EMPTY");
   const fromStudio = input.sender.role === "ADMIN";
   const now = new Date();
 
   const [message, convo] = await db.$transaction([
     db.message.create({
-      data: { conversationId: input.conversationId, senderId: input.sender.id, fromStudio, body },
+      data: {
+        conversationId: input.conversationId,
+        senderId: input.sender.id,
+        fromStudio,
+        body,
+        attachments: { connect: fileIds.map((id) => ({ id })) },
+      },
+      include: withFiles,
     }),
     db.conversation.update({
       where: { id: input.conversationId },
@@ -101,7 +134,9 @@ export async function sendMessage(input: {
     }),
   ]);
 
-  const preview = body.length > 140 ? `${body.slice(0, 137)}…` : body;
+  const files = fileIds.length === 1 ? "a file" : `${fileIds.length} files`;
+  const text = body || `Sent ${files}`;
+  const preview = text.length > 140 ? `${text.slice(0, 137)}…` : text;
   const groupKey = `thread:${convo.id}`;
   if (fromStudio) {
     await notify(convo.clientId, {

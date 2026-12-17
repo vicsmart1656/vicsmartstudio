@@ -9,7 +9,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Loader2, Send } from "lucide-react";
+import { Loader2, Paperclip, Send } from "lucide-react";
+import { FileLink, UploadChip } from "@/components/files/file-chip";
+import { useUploads } from "@/components/files/use-uploads";
 import { refreshUnread } from "@/components/layout/unread-store";
 import { cn } from "@/lib/cn";
 
@@ -18,6 +20,7 @@ export type ThreadMessage = {
   body: string;
   fromStudio: boolean;
   createdAt: string;
+  attachments: { id: string; name: string; sizeBytes: number; contentType: string }[];
 };
 
 type SendResult = { message?: ThreadMessage; error?: string };
@@ -37,14 +40,20 @@ export function Thread({
   placeholder,
   send,
   poll,
+  uploadTarget,
 }: {
   initial: ThreadMessage[];
   viewer: "client" | "studio";
   otherName: string;
   placeholder: string;
-  send: (body: string) => Promise<SendResult>;
+  send: (body: string, attachmentIds: string[]) => Promise<SendResult>;
   poll: (afterIso: string | null) => Promise<ThreadMessage[]>;
+  /** Studio side: the client whose space uploads go to. */
+  uploadTarget?: string;
 }) {
+  const uploads = useUploads("message", uploadTarget);
+  const picker = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
   const [messages, setMessages] = useState(initial);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string>();
@@ -96,16 +105,18 @@ export function Thread({
 
   async function submit() {
     const body = draft.trim();
-    if (!body || sending) return;
+    if ((!body && !uploads.readyIds.length) || sending) return;
+    if (uploads.busy) return setError("Wait for the files to finish uploading.");
     setSending(true);
     setError(undefined);
     try {
-      const res = await send(body);
+      const res = await send(body, uploads.readyIds);
       if (res.error) setError(res.error);
       else if (res.message) {
         stick.current = true;
         merge([res.message]);
         setDraft("");
+        uploads.clear();
       }
     } catch {
       setError("Couldn't send. Check your connection and try again.");
@@ -123,7 +134,31 @@ export function Thread({
   const mine = (m: ThreadMessage) => (viewer === "studio") === m.fromStudio;
 
   return (
-    <div className="flex h-[calc(100dvh-15rem)] min-h-[440px] flex-col overflow-hidden rounded-md border border-outline-variant bg-surface-container-lowest">
+    <div
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        setDragging(false);
+        uploads.add(e.dataTransfer.files);
+      }}
+      className={cn(
+        "relative flex h-[calc(100dvh-15rem)] min-h-[440px] flex-col overflow-hidden rounded-md border bg-surface-container-lowest",
+        dragging ? "border-primary ring-2 ring-primary/30" : "border-outline-variant",
+      )}
+    >
+      {dragging && (
+        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-primary-container/40 type-title-md text-primary">
+          Drop files to attach
+        </div>
+      )}
       <div
         ref={scroller}
         onScroll={(e) => {
@@ -168,14 +203,44 @@ export function Thread({
                 <div className="flex flex-col gap-1">
                   <div
                     className={cn(
-                      "rounded-lg px-4 py-2.5 type-body-md break-words whitespace-pre-wrap",
+                      "flex flex-col gap-2 rounded-lg px-4 py-2.5 type-body-md break-words whitespace-pre-wrap",
                       own
                         ? "rounded-br-sm bg-primary text-on-primary [&_a]:text-on-primary"
                         : "rounded-bl-sm bg-surface-container-low text-on-surface [&_a]:text-primary",
                     )}
                   >
                     <span className="sr-only">{own ? "You" : otherName}: </span>
-                    <Linkified text={m.body} />
+                    {m.body && (
+                      <span>
+                        <Linkified text={m.body} />
+                      </span>
+                    )}
+                    {m.attachments.map((f) =>
+                      PREVIEWABLE.has(f.contentType) ? (
+                        <a
+                          key={f.id}
+                          href={`/api/files/${f.id}?inline=1`}
+                          target="_blank"
+                          rel="noopener"
+                          className="block overflow-hidden rounded-base focus-ring"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element -- private, auth-checked file */}
+                          <img
+                            src={`/api/files/${f.id}?inline=1`}
+                            alt={f.name}
+                            loading="lazy"
+                            onLoad={() => {
+                              // Images grow the thread after layout: stay pinned to the bottom.
+                              const el = scroller.current;
+                              if (el && stick.current) el.scrollTop = el.scrollHeight;
+                            }}
+                            className="max-h-64 w-auto max-w-full bg-surface-container-high object-contain"
+                          />
+                        </a>
+                      ) : (
+                        <FileLink key={f.id} file={f} tone={own ? "inverse" : "default"} />
+                      ),
+                    )}
                   </div>
                   <time
                     dateTime={m.createdAt}
@@ -202,7 +267,33 @@ export function Thread({
             {error}
           </p>
         )}
+        {uploads.items.length > 0 && (
+          <ul aria-label="Attachments" className="flex flex-wrap gap-2">
+            {uploads.items.map((u) => (
+              <UploadChip key={u.localId} {...u} onRemove={() => uploads.remove(u.localId)} />
+            ))}
+          </ul>
+        )}
         <div className="flex items-end gap-2">
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              if (e.target.files) uploads.add(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => picker.current?.click()}
+            aria-label="Attach files"
+            title="Attach files"
+            className="grid size-11 shrink-0 place-items-center rounded-base border border-outline text-on-surface-variant focus-ring transition-colors hover:bg-surface-container-low hover:text-on-surface"
+          >
+            <Paperclip aria-hidden className="size-5" />
+          </button>
           <label htmlFor="composer" className="sr-only">
             Message
           </label>
@@ -223,7 +314,7 @@ export function Thread({
           />
           <button
             type="submit"
-            disabled={!draft.trim() || sending}
+            disabled={(!draft.trim() && !uploads.readyIds.length) || sending || uploads.busy}
             className="flex h-11 items-center gap-2 rounded-base bg-primary px-4 type-label-lg text-on-primary focus-ring transition-colors hover:bg-primary-hover disabled:opacity-50"
           >
             {sending ? (
@@ -236,7 +327,7 @@ export function Thread({
           </button>
         </div>
         <p className="hidden type-body-sm text-on-surface-variant sm:block">
-          Enter to send · Shift + Enter for a new line
+          Enter to send · Shift + Enter for a new line · Drag files here to attach
         </p>
       </form>
     </div>
@@ -244,6 +335,9 @@ export function Thread({
 }
 
 const noop = () => () => {};
+
+/** Images shown as previews in the thread (others appear as download chips). */
+const PREVIEWABLE = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
 
 function Linkified({ text }: { text: string }) {
   const parts = text.split(URL_RE);

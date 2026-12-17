@@ -7,6 +7,7 @@ import {
   Clock,
   CreditCard,
   Hourglass,
+  MessageSquare,
   MousePointerClick,
   PackageCheck,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import { GigCard } from "@/components/services/gig-card";
 import { ButtonLink } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { ACTIVE_STATUSES } from "@/lib/order-status";
+import { unreadCounts } from "@/lib/notifications";
 import { categoryLabels, deliveryLabel, getPublicServices } from "@/lib/services";
 import { requireClient } from "@/lib/session";
 
@@ -30,7 +32,7 @@ export default function ClientDashboardPage() {
 
 async function Dashboard() {
   const { user } = await requireClient("/portal/dashboard");
-  const [counts, attention, active, services] = await Promise.all([
+  const [counts, attention, active, services, unread] = await Promise.all([
     db.order.groupBy({ by: ["status"], where: { clientId: user.id }, _count: true }),
     db.order.findMany({
       where: {
@@ -45,6 +47,7 @@ async function Dashboard() {
       take: 5,
     }),
     getPublicServices(),
+    unreadCounts(user),
   ]);
   const count = (...s: string[]) =>
     counts.filter((c) => s.includes(c.status)).reduce((n, c) => n + c._count, 0);
@@ -62,6 +65,12 @@ async function Dashboard() {
       value: count("AWAITING_APPROVAL"),
       icon: Hourglass,
       href: "/portal/orders",
+    },
+    {
+      label: "Unread messages",
+      value: unread.messages,
+      icon: MessageSquare,
+      href: "/portal/messages",
     },
     {
       label: "Completed",
@@ -93,7 +102,7 @@ async function Dashboard() {
         <FirstProject />
       ) : (
         <>
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {kpis.map(({ label, value, icon: Icon, href }) => (
               <li key={label}>
                 <Link

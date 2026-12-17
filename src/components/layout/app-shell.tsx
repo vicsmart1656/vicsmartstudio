@@ -1,6 +1,6 @@
 import { ExternalLink, LogOut } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
-import { StudioNav } from "@/components/layout/studio-nav";
+import { NotificationBell, StudioNav } from "@/components/layout/studio-nav";
 import { ButtonLink } from "@/components/ui/button";
 
 /**
@@ -48,6 +48,9 @@ export function AppShell({
               View site
             </ButtonLink>
           )}
+          <NotificationBell
+            href={area === "studio" ? "/admin/notifications" : "/portal/notifications"}
+          />
           <ButtonLink
             href="/logout"
             variant="ghost"

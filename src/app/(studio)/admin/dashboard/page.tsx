@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, LayoutGrid, ShoppingBag } from "lucide-react";
+import { ArrowRight, LayoutGrid, MessageSquare, ShoppingBag } from "lucide-react";
 import { db } from "@/lib/db";
+import { unreadCounts } from "@/lib/notifications";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Admin Dashboard" };
@@ -17,9 +18,10 @@ export default function AdminDashboardPage() {
 
 async function Dashboard() {
   const { user } = await requireAdmin();
-  const [counts, orderCounts] = await Promise.all([
+  const [counts, orderCounts, unread] = await Promise.all([
     db.service.groupBy({ by: ["status"], _count: true }),
     db.order.groupBy({ by: ["status"], _count: true }),
+    unreadCounts(user),
   ]);
   const count = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
   const orders = (...s: string[]) =>
@@ -30,6 +32,14 @@ async function Dashboard() {
       icon: ShoppingBag,
       title: "Orders",
       line: `${orders("IN_PROGRESS", "REVISION_REQUESTED", "NEEDS_INFORMATION")} to deliver · ${orders("AWAITING_APPROVAL")} with clients · ${orders("COMPLETED")} completed`,
+    },
+    {
+      href: "/admin/messages",
+      icon: MessageSquare,
+      title: "Messages",
+      line: unread.messages
+        ? `${unread.messages} ${unread.messages === 1 ? "conversation" : "conversations"} waiting for a reply`
+        : "All caught up",
     },
     {
       href: "/admin/services",
@@ -50,7 +60,7 @@ async function Dashboard() {
         </p>
       </header>
 
-      <ul className="grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {cards.map(({ href, icon: Icon, title, line }) => (
           <li key={href}>
             <Link

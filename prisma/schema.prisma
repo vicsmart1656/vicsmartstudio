@@ -50,6 +50,9 @@ model User {
   orders        Order[]        @relation("ClientOrders")
   orderEvents   OrderEvent[]
   auditLogs     AuditLog[]
+  conversation  Conversation?  @relation("ClientConversation")
+  messages      Message[]
+  notifications Notification[]
 
   @@map("users")
 }
@@ -387,21 +390,21 @@ enum PaymentProvider {
 
 /// One checkout attempt for an order. The order's paymentStatus mirrors the latest successful one.
 model Payment {
-  id              String          @id @default(cuid())
-  orderId         String
-  order           Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  provider        PaymentProvider
+  id            String          @id @default(cuid())
+  orderId       String
+  order         Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  provider      PaymentProvider
   /// Paystack transaction reference we generate (vs_...), or sim_... in dev.
-  providerRef     String          @unique
+  providerRef   String          @unique
   /// Paystack's numeric transaction id, once paid.
-  transactionId   String?
-  amountCents     Int
-  currency        String          @db.Char(3)
-  status          PaymentStatus   @default(PENDING)
+  transactionId String?
+  amountCents   Int
+  currency      String          @db.Char(3)
+  status        PaymentStatus   @default(PENDING)
   /// How the client paid (card, bank, ussd, bank_transfer, mobile_money...).
-  channel         String?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  channel       String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
 
   @@index([orderId])
   @@map("payments")
@@ -415,4 +418,59 @@ model WebhookEvent {
   processedAt DateTime @default(now())
 
   @@map("webhook_events")
+}
+
+// ──────────────────────────────────────────────────────── Messages (M5)
+
+/// The 1-on-1 thread between one client and the studio (PRD §4: direct chat with Victor).
+model Conversation {
+  id               String    @id @default(cuid())
+  clientId         String    @unique
+  client           User      @relation("ClientConversation", fields: [clientId], references: [id], onDelete: Cascade)
+  lastMessageAt    DateTime  @default(now())
+  /// Read markers: messages from the other side after these are unread.
+  clientLastReadAt DateTime?
+  studioLastReadAt DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  messages Message[]
+
+  @@index([lastMessageAt])
+  @@map("conversations")
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String?
+  sender         User?        @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  /// True when sent by the studio (admin); kept even if the sender account is removed.
+  fromStudio     Boolean      @default(false)
+  body           String
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+/// In-app notifications (bell). Emails are sent separately and sparingly.
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// e.g. "message", "order.delivered", "payment.succeeded"
+  type      String
+  title     String
+  body      String    @default("")
+  href      String?
+  /// Groups repeat events (e.g. several messages) into one unread notification.
+  groupKey  String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+  @@index([userId, groupKey])
+  @@map("notifications")
 }

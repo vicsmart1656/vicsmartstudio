@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Mail } from "lucide-react";
+import { ChevronLeft, Mail, MessageSquare } from "lucide-react";
 import {
   BriefAnswers,
   Card,
@@ -110,6 +110,13 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[id]">, "par
               <p className="type-body-sm text-on-surface-variant">
                 Client since {formatDate(order.client.createdAt)}
               </p>
+              <Link
+                href={`/admin/messages/${order.clientId}`}
+                className="mt-2 flex items-center gap-1.5 self-start rounded-sm type-label-lg text-primary focus-ring hover:underline"
+              >
+                <MessageSquare aria-hidden className="size-4" />
+                Message {order.client.name.split(" ")[0]}
+              </Link>
             </div>
           </Card>
           <Card title="Payment">

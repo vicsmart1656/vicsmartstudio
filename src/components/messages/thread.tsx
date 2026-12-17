@@ -1,0 +1,278 @@
+"use client";
+
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { Loader2, Send } from "lucide-react";
+import { refreshUnread } from "@/components/layout/unread-store";
+import { cn } from "@/lib/cn";
+
+export type ThreadMessage = {
+  id: string;
+  body: string;
+  fromStudio: boolean;
+  createdAt: string;
+};
+
+type SendResult = { message?: ThreadMessage; error?: string };
+
+const POLL_MS = 4000;
+const URL_RE = /(https?:\/\/[^\s<]+[^\s<.,;:!?)\]"'])/g;
+
+/**
+ * Chat thread with polling (PRD allows "real-time or polling"). New messages
+ * are fetched every few seconds while the tab is visible; the view sticks to
+ * the bottom unless the reader has scrolled up.
+ */
+export function Thread({
+  initial,
+  viewer,
+  otherName,
+  placeholder,
+  send,
+  poll,
+}: {
+  initial: ThreadMessage[];
+  viewer: "client" | "studio";
+  otherName: string;
+  placeholder: string;
+  send: (body: string) => Promise<SendResult>;
+  poll: (afterIso: string | null) => Promise<ThreadMessage[]>;
+}) {
+  const [messages, setMessages] = useState(initial);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string>();
+  const [sending, setSending] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const latest = useRef(initial.at(-1)?.createdAt ?? null);
+
+  const merge = useCallback((incoming: ThreadMessage[]) => {
+    if (!incoming.length) return;
+    setMessages((prev) => {
+      const seen = new Set(prev.map((m) => m.id));
+      const fresh = incoming.filter((m) => !seen.has(m.id));
+      return fresh.length ? [...prev, ...fresh] : prev;
+    });
+    const last = incoming.at(-1)!.createdAt;
+    if (!latest.current || last > latest.current) latest.current = last;
+  }, []);
+
+  // Poll while the tab is visible.
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      if (document.visibilityState === "visible") {
+        try {
+          const fresh = await poll(latest.current);
+          merge(fresh);
+          // Polling marks the thread read: update the top-bar badge.
+          if (fresh.length) void refreshUnread();
+        } catch {
+          // Offline or server busy: try again next tick.
+        }
+      }
+      if (!stopped) timer = setTimeout(tick, POLL_MS);
+    };
+    timer = setTimeout(tick, POLL_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [merge, poll]);
+
+  // Keep the newest message in view unless the reader scrolled up.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+  }, [messages]);
+
+  async function submit() {
+    const body = draft.trim();
+    if (!body || sending) return;
+    setSending(true);
+    setError(undefined);
+    try {
+      const res = await send(body);
+      if (res.error) setError(res.error);
+      else if (res.message) {
+        stick.current = true;
+        merge([res.message]);
+        setDraft("");
+      }
+    } catch {
+      setError("Couldn't send. Check your connection and try again.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  // Dates and times use the reader's time zone, so they render after hydration.
+  const mounted = useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
+  const mine = (m: ThreadMessage) => (viewer === "studio") === m.fromStudio;
+
+  return (
+    <div className="flex h-[calc(100dvh-15rem)] min-h-[440px] flex-col overflow-hidden rounded-md border border-outline-variant bg-surface-container-lowest">
+      <div
+        ref={scroller}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}
+        className="flex flex-1 flex-col gap-3 overflow-y-auto p-4 sm:p-6"
+        role="log"
+        aria-live="polite"
+        aria-label={`Conversation with ${otherName}`}
+      >
+        {messages.length === 0 && (
+          <p className="m-auto max-w-sm text-center type-body-md text-on-surface-variant">
+            No messages yet. Say hello, share a brief, or ask a question before you order.
+          </p>
+        )}
+        {messages.map((m, i) => {
+          const day = mounted ? dayLabel(m.createdAt) : "";
+          const newDay = mounted && (i === 0 || dayLabel(messages[i - 1].createdAt) !== day);
+          const own = mine(m);
+          return (
+            <Fragment key={m.id}>
+              {newDay && (
+                <p className="my-2 self-center rounded-full bg-surface-container-low px-3 py-1 type-label-md text-on-surface-variant">
+                  {day}
+                </p>
+              )}
+              <div
+                className={cn(
+                  "flex max-w-[85%] items-end gap-2 sm:max-w-[70%]",
+                  own ? "self-end" : "self-start",
+                )}
+              >
+                {!own && (
+                  <span
+                    aria-hidden
+                    className="mb-6 grid size-7 shrink-0 place-items-center rounded-full bg-deep-navy text-[11px] font-semibold text-white"
+                  >
+                    {otherName.charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <div className="flex flex-col gap-1">
+                  <div
+                    className={cn(
+                      "rounded-lg px-4 py-2.5 type-body-md break-words whitespace-pre-wrap",
+                      own
+                        ? "rounded-br-sm bg-primary text-on-primary [&_a]:text-on-primary"
+                        : "rounded-bl-sm bg-surface-container-low text-on-surface [&_a]:text-primary",
+                    )}
+                  >
+                    <span className="sr-only">{own ? "You" : otherName}: </span>
+                    <Linkified text={m.body} />
+                  </div>
+                  <time
+                    dateTime={m.createdAt}
+                    className={cn("type-body-sm text-on-surface-variant", own && "text-right")}
+                  >
+                    {mounted ? timeLabel(m.createdAt) : "\u00a0"}
+                  </time>
+                </div>
+              </div>
+            </Fragment>
+          );
+        })}
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+        className="flex flex-col gap-2 border-t border-outline-variant p-3 sm:p-4"
+      >
+        {error && (
+          <p role="alert" className="type-body-sm text-error">
+            {error}
+          </p>
+        )}
+        <div className="flex items-end gap-2">
+          <label htmlFor="composer" className="sr-only">
+            Message
+          </label>
+          <textarea
+            id="composer"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void submit();
+              }
+            }}
+            rows={1}
+            maxLength={5000}
+            placeholder={placeholder}
+            className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none rounded-base border border-outline bg-surface-container-lowest px-3 py-2.5 type-body-md text-on-surface focus-ring placeholder:text-on-surface-variant/70"
+          />
+          <button
+            type="submit"
+            disabled={!draft.trim() || sending}
+            className="flex h-11 items-center gap-2 rounded-base bg-primary px-4 type-label-lg text-on-primary focus-ring transition-colors hover:bg-primary-hover disabled:opacity-50"
+          >
+            {sending ? (
+              <Loader2 aria-hidden className="size-4 animate-spin" />
+            ) : (
+              <Send aria-hidden className="size-4" />
+            )}
+            <span className="hidden sm:inline">Send</span>
+            <span className="sr-only sm:hidden">Send</span>
+          </button>
+        </div>
+        <p className="hidden type-body-sm text-on-surface-variant sm:block">
+          Enter to send · Shift + Enter for a new line
+        </p>
+      </form>
+    </div>
+  );
+}
+
+const noop = () => () => {};
+
+function Linkified({ text }: { text: string }) {
+  const parts = text.split(URL_RE);
+  return parts.map((p, i) =>
+    i % 2 === 1 ? (
+      <a
+        key={i}
+        href={p}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className="underline underline-offset-2"
+      >
+        {p}
+      </a>
+    ) : (
+      <Fragment key={i}>{p}</Fragment>
+    ),
+  );
+}
+
+function dayLabel(iso: string) {
+  const d = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(Date.now() - 86_400_000);
+  if (d.toDateString() === today.toDateString()) return "Today";
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+function timeLabel(iso: string) {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}

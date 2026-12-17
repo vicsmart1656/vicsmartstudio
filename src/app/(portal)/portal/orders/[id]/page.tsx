@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, CreditCard } from "lucide-react";
+import { ChevronLeft, CreditCard, MessageSquare } from "lucide-react";
 import { FormAlert } from "@/components/auth/fields";
 import {
   BriefAnswers,
@@ -11,7 +11,7 @@ import {
   OrderTimeline,
 } from "@/components/orders/order-parts";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/orders/status-badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { formatDate, formatMoney } from "@/lib/format";
 import { briefAnswers, orderStatusMeta, type OrderSnapshot } from "@/lib/order-status";
@@ -118,9 +118,17 @@ async function ClientOrder({
           <h1 className="type-headline-md text-on-surface">{snapshot.serviceTitle}</h1>
           <p className="type-body-md text-on-surface-variant">{meta.client}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <OrderStatusBadge status={order.status} />
           <PaymentStatusBadge status={order.paymentStatus} />
+          <ButtonLink
+            href="/portal/messages"
+            variant="secondary"
+            size="sm"
+            leadingIcon={<MessageSquare aria-hidden className="size-4" />}
+          >
+            Message Victor
+          </ButtonLink>
         </div>
       </header>
 

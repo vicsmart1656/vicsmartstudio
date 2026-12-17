@@ -2,8 +2,8 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { audit } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { sendEmail } from "@/lib/email";
 import { formatMoney } from "@/lib/format";
+import { notify, notifyStudio } from "@/lib/notifications";
 import type { OrderStatus } from "@/lib/order-status";
 import { initializeTransaction, paymentsMode, siteUrl, verifyTransaction } from "@/lib/paystack";
 import type { Prisma } from "@/generated/prisma/client";
@@ -180,16 +180,29 @@ export async function markPaymentSucceeded(input: {
 
   if (result.kind === "paid") {
     const { order } = result;
-    const url = siteUrl(`/portal/orders/${order.id}`);
-    await sendEmail({
-      to: order.client.email,
-      subject: `Order ${order.orderCode} confirmed`,
-      text: `Hi ${order.client.name.split(" ")[0]},\n\nThanks, your payment of ${formatMoney(order.priceCents, order.currency)} for ${order.service.title} went through and Victor has your order.\n\n${order.dueAt ? `Expected delivery: ${order.dueAt.toDateString()}\n\n` : ""}Track it here: ${url}\n\n— Victor, VicSmart Studio`,
+    const path = `/portal/orders/${order.id}`;
+    const amount = formatMoney(order.priceCents, order.currency);
+    await notify(order.clientId, {
+      type: "payment.succeeded",
+      title: `Payment received for ${order.orderCode}`,
+      body: `${amount} for ${order.service.title}. Victor has your order.`,
+      href: path,
+      email: {
+        subject: `Order ${order.orderCode} confirmed`,
+        text: `Hi ${order.client.name.split(" ")[0]},\n\nThanks, your payment of ${amount} for ${order.service.title} went through and Victor has your order.\n\n${order.dueAt ? `Expected delivery: ${order.dueAt.toDateString()}\n\n` : ""}Track it here: ${siteUrl(path)}\n\n— Victor, VicSmart Studio`,
+      },
     });
-    await notifyAdmins(
-      `New order ${order.orderCode}: ${order.service.title}`,
-      `A new paid order is waiting: ${siteUrl(`/admin/orders/${order.id}`)}`,
-    );
+    const adminPath = `/admin/orders/${order.id}`;
+    await notifyStudio({
+      type: "order.paid",
+      title: `New order ${order.orderCode}`,
+      body: `${order.client.name} ordered ${order.service.title} (${amount}).`,
+      href: adminPath,
+      email: {
+        subject: `New order ${order.orderCode}: ${order.service.title}`,
+        text: `A new paid order is waiting: ${siteUrl(adminPath)}`,
+      },
+    });
   }
   if (result.kind === "mismatch")
     console.error("[payments] amount mismatch for order", result.orderId);
@@ -278,24 +291,49 @@ export async function applyOrderAction(
 
   await audit(actor.id, rule.event, "Order", orderId, { status: rule.to });
 
-  const clientUrl = siteUrl(`/portal/orders/${order.id}`);
-  const adminUrl = siteUrl(`/admin/orders/${order.id}`);
+  const clientPath = `/portal/orders/${order.id}`;
+  const adminPath = `/admin/orders/${order.id}`;
+  const service = order.service.title;
   if (action === "deliver") {
-    await sendEmail({
-      to: order.client.email,
-      subject: `Your delivery for ${order.orderCode} is ready`,
-      text: `Victor has delivered ${order.service.title}.${note ? `\n\nNote from Victor:\n${note}` : ""}\n\nReview it and approve or ask for a revision: ${clientUrl}\n\n— VicSmart Studio`,
+    await notify(order.clientId, {
+      type: "order.delivered",
+      title: `Delivery ready for ${order.orderCode}`,
+      body: `Victor delivered ${service}. Review it and approve or ask for a revision.`,
+      href: clientPath,
+      email: {
+        subject: `Your delivery for ${order.orderCode} is ready`,
+        text: `Victor has delivered ${service}.${note ? `\n\nNote from Victor:\n${note}` : ""}\n\nReview it and approve or ask for a revision: ${siteUrl(clientPath)}\n\n— VicSmart Studio`,
+      },
+    });
+  } else if (action === "cancel") {
+    await notify(order.clientId, {
+      type: "order.cancelled",
+      title: `Order ${order.orderCode} cancelled`,
+      body: `The unpaid order for ${service} was cancelled.`,
+      href: clientPath,
     });
   } else if (action === "approve") {
-    await notifyAdmins(
-      `${order.orderCode} approved`,
-      `${order.client.name} approved the delivery for ${order.service.title}. ${adminUrl}`,
-    );
+    await notifyStudio({
+      type: "order.approved",
+      title: `${order.orderCode} approved`,
+      body: `${order.client.name} approved the delivery for ${service}.`,
+      href: adminPath,
+      email: {
+        subject: `${order.orderCode} approved`,
+        text: `${order.client.name} approved the delivery for ${service}. ${siteUrl(adminPath)}`,
+      },
+    });
   } else if (action === "request_revision") {
-    await notifyAdmins(
-      `${order.orderCode}: revision requested`,
-      `${order.client.name} asked for a revision on ${order.service.title}.${note ? `\n\n“${note}”` : ""}\n\n${adminUrl}`,
-    );
+    await notifyStudio({
+      type: "order.revision_requested",
+      title: `Revision requested on ${order.orderCode}`,
+      body: note ?? `${order.client.name} asked for a revision on ${service}.`,
+      href: adminPath,
+      email: {
+        subject: `${order.orderCode}: revision requested`,
+        text: `${order.client.name} asked for a revision on ${service}.${note ? `\n\n“${note}”` : ""}\n\n${siteUrl(adminPath)}`,
+      },
+    });
   }
   return order;
 }
@@ -309,9 +347,4 @@ async function event(
   metadata?: Record<string, string>,
 ) {
   await db.orderEvent.create({ data: { orderId, actorId, eventType, metadata } });
-}
-
-async function notifyAdmins(subject: string, text: string) {
-  const admins = await db.user.findMany({ where: { role: "ADMIN" }, select: { email: true } });
-  await Promise.all(admins.map((a) => sendEmail({ to: a.email, subject, text })));
 }

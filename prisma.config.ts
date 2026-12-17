@@ -8,6 +8,8 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: env("DATABASE_URL"),
+    // Migrations need a direct connection (Supabase: port 5432). The app itself
+    // uses DATABASE_URL, which in production is the pooled one (port 6543).
+    url: process.env.DIRECT_URL || env("DATABASE_URL"),
   },
 });

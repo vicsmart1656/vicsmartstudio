@@ -103,7 +103,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
           onChange={(e) => setRemember(e.target.checked)}
         />
         <Button type="submit" size="lg" fullWidth loading={loading} disabled={!email || !password}>
-          Sign In to Portal
+          Sign In
         </Button>
       </form>
       <p className="text-center type-body-sm text-on-surface-variant">

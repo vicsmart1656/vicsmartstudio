@@ -53,7 +53,7 @@ export function AppShell({
           <NotificationBell
             href={area === "studio" ? "/admin/notifications" : "/portal/notifications"}
           />
-          <UserMenu />
+          <UserMenu area={area} />
         </div>
       </header>
       <main id="main" className="page-container flex-1 py-8 lg:py-10">

@@ -1,0 +1,210 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { ShieldCheck } from "lucide-react";
+import { AvatarField } from "@/components/account/avatar-field";
+import { BackupCodes } from "@/components/account/backup-codes";
+import { EmailPreferences, type PreferenceCopy } from "@/components/account/email-preferences";
+import { PasswordForm } from "@/components/account/password-form";
+import { ProfileForm } from "@/components/account/profile-form";
+import { Pill, SettingsSection } from "@/components/account/section";
+import { SessionsList } from "@/components/account/sessions-list";
+import { activeSessions, signInMethods } from "@/lib/account";
+import { authConfig } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { paymentsMode } from "@/lib/paystack";
+import { requireAdmin } from "@/lib/session";
+import { storageDriver } from "@/lib/storage";
+
+export const metadata: Metadata = { title: "Account settings" };
+
+const preferenceCopy: PreferenceCopy = {
+  orders: {
+    label: "Orders",
+    description: "Email me about new paid orders, approvals and revision requests.",
+  },
+  messages: {
+    label: "Client messages",
+    description: "Email me when a client writes in their thread.",
+  },
+  offers: {
+    label: "Custom offers",
+    description: "Email me when a client accepts or declines an offer.",
+  },
+  marketing: null,
+};
+
+export default function AdminSettingsPage() {
+  return (
+    <div className="flex max-w-4xl flex-col gap-6">
+      <header>
+        <h1 className="type-headline-md text-on-surface">Account settings</h1>
+        <p className="type-body-md text-on-surface-variant">
+          Your studio account, security and connected services.
+        </p>
+      </header>
+      <Suspense fallback={<p className="type-body-md text-on-surface-variant">Loading…</p>}>
+        <Settings />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Settings() {
+  const { user, session } = await requireAdmin();
+  const [prefs, methods, sessions] = await Promise.all([
+    db.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { emailOrders: true, emailMessages: true, emailOffers: true },
+    }),
+    signInMethods(user.id),
+    activeSessions(user.id, session.id),
+  ]);
+
+  return (
+    <>
+      <SettingsSection
+        id="account"
+        title="Your account"
+        description="Clients see your name and photo next to your messages and offers."
+      >
+        <AvatarField
+          name={user.name}
+          image={user.image ?? null}
+          hint="Square photos work best. Signed-in clients can see it."
+        />
+        <ProfileForm
+          email={user.email}
+          initial={{
+            name: user.name,
+            channelName: "",
+            channelUrl: "",
+            niche: "",
+            timeZone: "",
+            businessName: "",
+            styleNotes: "",
+          }}
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        id="notifications"
+        title="Email notifications"
+        description="Everything always appears under the bell. Choose what's also emailed to you."
+      >
+        <EmailPreferences
+          copy={preferenceCopy}
+          initial={{
+            orders: prefs.emailOrders,
+            messages: prefs.emailMessages,
+            offers: prefs.emailOffers,
+            marketing: false,
+          }}
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        id="password"
+        title="Password"
+        description="We'll email you whenever your password changes."
+      >
+        <PasswordForm hasPassword={methods.hasPassword} />
+      </SettingsSection>
+
+      <SettingsSection
+        id="two-factor"
+        title="Two-factor authentication"
+        description="Your authenticator app is needed at every studio sign-in. Backup codes get you in if you lose your phone."
+        badge={
+          <Pill tone="success">
+            <ShieldCheck aria-hidden className="size-3.5" />
+            On
+          </Pill>
+        }
+      >
+        <BackupCodes />
+      </SettingsSection>
+
+      <SettingsSection
+        id="devices"
+        title="Where you're signed in"
+        description="Don't recognise a device? Sign it out and change your password."
+      >
+        <SessionsList sessions={sessions} />
+      </SettingsSection>
+
+      <SettingsSection
+        id="integrations"
+        title="Connected services"
+        description="Set in the hosting environment's variables. Nothing secret is shown here."
+      >
+        <Integrations />
+      </SettingsSection>
+    </>
+  );
+}
+
+function Integrations() {
+  const payments = paymentsMode();
+  const storage = storageDriver();
+  const email = Boolean(process.env.RESEND_API_KEY);
+  const rows = [
+    {
+      name: "Payments (Paystack)",
+      ok: payments === "paystack",
+      state:
+        payments === "paystack"
+          ? "Connected"
+          : payments === "simulated"
+            ? "Test mode: simulated checkout (development only)"
+            : "Not connected: checkout is turned off",
+    },
+    {
+      name: "Email (Resend)",
+      ok: email,
+      state: email
+        ? "Connected"
+        : process.env.NODE_ENV === "production"
+          ? "Not connected: emails aren't being sent"
+          : "Not connected: emails print to the dev console",
+    },
+    {
+      name: "File storage",
+      ok: storage === "s3",
+      state:
+        storage === "s3"
+          ? "Connected (S3-compatible bucket)"
+          : storage === "local"
+            ? "Local disk (development only)"
+            : "Not connected: uploads are turned off",
+    },
+    {
+      name: "Sign in with Google",
+      ok: authConfig.googleConfigured,
+      state: authConfig.googleConfigured
+        ? "Connected"
+        : "Not set up: Google sign-in won't work yet",
+    },
+  ];
+  return (
+    <ul className="flex flex-col divide-y divide-outline-variant rounded-md border border-outline-variant">
+      {rows.map((r) => (
+        <li key={r.name} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <span className="type-label-lg text-on-surface">{r.name}</span>
+          <span
+            className={
+              r.ok
+                ? "inline-flex items-center gap-1.5 type-body-sm text-on-success-container"
+                : "inline-flex items-center gap-1.5 type-body-sm text-on-surface-variant"
+            }
+          >
+            <span
+              aria-hidden
+              className={r.ok ? "size-2 rounded-full bg-success" : "size-2 rounded-full bg-outline"}
+            />
+            {r.state}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}

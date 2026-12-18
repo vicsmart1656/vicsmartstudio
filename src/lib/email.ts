@@ -61,8 +61,20 @@ export const emailTemplates = {
     subject: "Reset your VicSmart password",
     text: `Someone (hopefully you) asked to reset your VicSmart password.\n\nChoose a new password here (link expires in 1 hour):\n${url}\n\nIf you didn't ask for this, you can ignore this email. Your password won't change.${signature}`,
   }),
-  passwordChanged: () => ({
+  changeEmailCode: (otp: string) => ({
+    subject: `${otp} is your code to confirm your new email`,
+    text: `Enter this code in VicSmart to make this your account email: ${otp}\n\nIt expires in 10 minutes. If you didn't ask to change your email, you can ignore this message.${signature}`,
+  }),
+  emailChanged: (newEmail: string) => ({
+    subject: "Your VicSmart email was changed",
+    text: `The email on your VicSmart account was changed to ${newEmail}. Future emails will go there.\n\nIf this wasn't you, contact victor@vicsmart.studio right away.${signature}`,
+  }),
+  backupCodesRegenerated: () => ({
+    subject: "New VicSmart backup codes were created",
+    text: `New two-factor backup codes were just created for your VicSmart studio account. Your old codes no longer work.\n\nIf this wasn't you, change your password right away.${signature}`,
+  }),
+  passwordChanged: (otherDevicesSignedOut = true) => ({
     subject: "Your VicSmart password was changed",
-    text: `Your VicSmart password was just changed and other devices were signed out.\n\nIf this wasn't you, reset your password immediately and contact victor@vicsmart.studio.${signature}`,
+    text: `Your VicSmart password was just changed${otherDevicesSignedOut ? " and other devices were signed out" : ""}.\n\nIf this wasn't you, reset your password immediately and contact victor@vicsmart.studio.${signature}`,
   }),
 };

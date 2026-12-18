@@ -8,6 +8,7 @@ import {
   PackageCheck,
   RotateCcw,
   ShoppingBag,
+  UserX,
 } from "lucide-react";
 import { formatDate } from "@/lib/format";
 
@@ -23,6 +24,8 @@ export const notificationIcons: Record<string, typeof Bell> = {
   "offer.sent": FileSignature,
   "offer.accepted": CircleCheck,
   "offer.declined": Ban,
+  "account.deletion_requested": UserX,
+  "account.deletion_cancelled": CircleCheck,
 };
 
 export const iconFor = (type: string) => notificationIcons[type] ?? Bell;

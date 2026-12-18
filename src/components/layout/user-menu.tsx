@@ -2,18 +2,25 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
 
-export type UserMenuLink = { href: string; label: string; icon: React.ReactNode };
+const areaLinks = {
+  portal: [
+    { href: "/portal/profile", label: "Profile", icon: <UserRound aria-hidden /> },
+    { href: "/portal/settings", label: "Settings", icon: <Settings aria-hidden /> },
+  ],
+  studio: [{ href: "/admin/settings", label: "Account settings", icon: <Settings aria-hidden /> }],
+};
 
 /**
  * The signed-in user's menu in the top bar (design: avatar + name ▾ with
  * name/email, account links and Log Out). Names come from the session on the
  * client, so the shell itself stays static.
  */
-export function UserMenu({ links = [] }: { links?: UserMenuLink[] }) {
+export function UserMenu({ area }: { area: keyof typeof areaLinks }) {
+  const links = areaLinks[area];
   const { data: session } = authClient.useSession();
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);

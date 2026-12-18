@@ -51,9 +51,26 @@ export async function notify(userId: string, input: NotifyInput) {
     });
   }
   if (input.email && isNew) {
-    const user = await db.user.findUnique({ where: { id: userId }, select: { email: true } });
-    if (user) await sendEmail({ to: user.email, ...input.email });
+    const user = await db.user.findUnique({
+      where: { id: userId },
+      select: { email: true, emailOrders: true, emailMessages: true, emailOffers: true },
+    });
+    const category = emailCategory(input.type);
+    if (user && (!category || user[category])) {
+      await sendEmail({ to: user.email, ...input.email });
+    }
   }
+}
+
+/**
+ * Which email preference a notification type falls under. Null = always sent
+ * (payment receipts and anything not covered by a preference).
+ */
+function emailCategory(type: string): "emailOrders" | "emailMessages" | "emailOffers" | null {
+  if (type === "message") return "emailMessages";
+  if (type.startsWith("offer.")) return "emailOffers";
+  if (type.startsWith("order.")) return "emailOrders";
+  return null;
 }
 
 /** Notify every admin (the studio is one person today, but accounts are per admin). */

@@ -154,10 +154,14 @@ export const auth = betterAuth({
       allowedAttempts: 5,
       storeOTP: "hashed",
       overrideDefaultEmailVerification: true,
+      // Changing email: a code goes to the NEW address; the change applies once it's entered.
+      changeEmail: { enabled: true },
       sendVerificationOTP: async ({ email, otp, type }) => {
-        if (type !== "email-verification") return;
-        const t = emailTemplates.verifyEmail(otp);
-        void sendEmail({ to: email, ...t });
+        if (type === "email-verification") {
+          void sendEmail({ to: email, ...emailTemplates.verifyEmail(otp) });
+        } else if (type === "change-email") {
+          void sendEmail({ to: email, ...emailTemplates.changeEmailCode(otp) });
+        }
       },
     }),
     twoFactor({

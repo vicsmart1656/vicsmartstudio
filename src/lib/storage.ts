@@ -1,11 +1,12 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rm, stat } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -108,6 +109,50 @@ export async function downloadUrl(key: string, name: string, inline: boolean) {
     new GetObjectCommand({ Bucket: bucket(), Key: key, ResponseContentDisposition: disposition }),
     { expiresIn: DOWNLOAD_TTL },
   );
+}
+
+/* ------------------------------------------- Small objects (server-side) */
+
+/** Store a small object the server already holds in memory (e.g. a profile photo). */
+export async function putObject(key: string, bytes: Uint8Array, contentType: string) {
+  const driver = storageDriver();
+  if (driver === "s3") {
+    await s3().send(
+      new PutObjectCommand({ Bucket: bucket(), Key: key, Body: bytes, ContentType: contentType }),
+    );
+  } else if (driver === "local") {
+    const target = localPath(key);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, bytes);
+  } else {
+    throw new Error("STORAGE_DISABLED");
+  }
+}
+
+/** Read a small object into memory, or null if it isn't there. */
+export async function getObject(key: string): Promise<Uint8Array | null> {
+  try {
+    if (storageDriver() === "s3") {
+      const res = await s3().send(new GetObjectCommand({ Bucket: bucket(), Key: key }));
+      return res.Body ? await res.Body.transformToByteArray() : null;
+    }
+    return new Uint8Array(await readFile(localPath(key)));
+  } catch {
+    return null;
+  }
+}
+
+/** Delete an object; missing objects are ignored. */
+export async function deleteObject(key: string) {
+  try {
+    if (storageDriver() === "s3") {
+      await s3().send(new DeleteObjectCommand({ Bucket: bucket(), Key: key }));
+    } else {
+      await rm(localPath(key), { force: true });
+    }
+  } catch (err) {
+    console.error("[storage] delete failed", key, err);
+  }
 }
 
 /* ------------------------------------------------------------ Local disk */

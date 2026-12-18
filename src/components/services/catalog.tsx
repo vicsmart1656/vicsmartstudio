@@ -6,7 +6,8 @@ import {
   type BrowserGig,
 } from "@/components/services/service-browser";
 import { ButtonLink } from "@/components/ui/button";
-import { categoryLabels, deliveryLabel, getPublicServices } from "@/lib/services";
+import { richTextToPlain } from "@/lib/rich-text";
+import { categoryLabels, deliveryLabel, getPublicServices, getStudioProfile } from "@/lib/services";
 
 /**
  * The service catalogue: search, category filter and gig cards.
@@ -19,26 +20,25 @@ export async function ServiceCatalog({
   servicesHref?: string;
   customOfferHref?: string;
 }) {
-  const services = await getPublicServices();
+  const [services, profile] = await Promise.all([getPublicServices(), getStudioProfile()]);
+  const studio = { name: profile.name, image: profile.image };
 
   const gigs: BrowserGig[] = services.map((s) => ({
     slug: s.slug,
     href: `${servicesHref}/${s.slug}`,
     title: s.title,
-    tagline: s.tagline,
     category: s.category,
     categoryLabel: categoryLabels[s.category],
     icon: s.icon,
-    coverImageUrl: s.coverImageUrl,
-    coverImageAlt: s.coverImageAlt,
+    cover: s.cover,
+    studio,
     fromCents: s.from.priceCents,
     currency: s.from.currency,
     delivery: deliveryLabel(s.packages[0]),
     monthly: s.billing === "MONTHLY",
     keywords: [
       s.title,
-      s.tagline,
-      s.summary,
+      richTextToPlain(s.description),
       categoryLabels[s.category],
       s.subcategory ?? "",
       ...s.tags,

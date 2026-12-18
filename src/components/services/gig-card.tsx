@@ -9,11 +9,11 @@ import { ServiceIcon } from "./service-icon";
 export type GigCardData = {
   slug: string;
   title: string;
-  tagline: string;
   categoryLabel: string;
   icon: ServiceIconName;
-  coverImageUrl: string | null;
-  coverImageAlt: string;
+  cover: { url: string; alt: string } | null;
+  /** The studio owner's name and photo (from Account settings). */
+  studio: { name: string; image: string | null };
   fromCents: number;
   currency: string;
   delivery: string;
@@ -31,10 +31,10 @@ export function GigCard({ gig, priority = false }: { gig: GigCardData; priority?
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-md border border-outline-variant bg-surface-container-lowest transition-[border-color,box-shadow] duration-(--duration-state) ease-out focus-within:border-primary hover:border-outline hover:shadow-md">
       <div className="relative aspect-video overflow-hidden bg-surface-container-low">
-        {gig.coverImageUrl ? (
+        {gig.cover ? (
           <MediaImage
-            src={gig.coverImageUrl}
-            alt={gig.coverImageAlt}
+            src={gig.cover.url}
+            alt={gig.cover.alt}
             priority={priority}
             sizes="(min-width: 1280px) 300px, (min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
             className="transition-transform duration-(--duration-enter) ease-(--ease-standard) group-hover:scale-[1.03]"
@@ -56,13 +56,18 @@ export function GigCard({ gig, priority = false }: { gig: GigCardData; priority?
 
       <div className="flex flex-1 flex-col gap-2 p-4">
         <p className="flex items-center gap-2 type-label-md text-on-surface-variant">
-          <span
-            aria-hidden
-            className="grid size-6 place-items-center rounded-full bg-deep-navy text-[11px] font-semibold text-white"
-          >
-            V
-          </span>
-          Victor · VicSmart Studio
+          {gig.studio.image ? (
+            // eslint-disable-next-line @next/next/no-img-element -- the studio's uploaded photo
+            <img src={gig.studio.image} alt="" className="size-6 rounded-full object-cover" />
+          ) : (
+            <span
+              aria-hidden
+              className="grid size-6 place-items-center rounded-full bg-deep-navy text-[11px] font-semibold text-white"
+            >
+              {gig.studio.name.trim().charAt(0).toUpperCase() || "V"}
+            </span>
+          )}
+          {gig.studio.name} · VicSmart Studio
         </p>
         <h3 className="type-title-md font-display text-on-surface group-hover:text-primary">
           <Link
@@ -72,7 +77,6 @@ export function GigCard({ gig, priority = false }: { gig: GigCardData; priority?
             {gig.title}
           </Link>
         </h3>
-        <p className="type-body-sm text-on-surface-variant">{gig.tagline}</p>
       </div>
 
       <footer className="flex items-center justify-between gap-2 border-t border-outline-variant px-4 py-3">

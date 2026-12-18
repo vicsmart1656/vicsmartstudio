@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  ArrowDown,
-  ArrowUp,
-  CheckCircle2,
-  CircleAlert,
-  Film,
-  ImageIcon,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCircle2, CircleAlert, Plus, Trash2 } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, SelectField, Switch, TextArea, TextField } from "@/components/ui/form";
 import { cn } from "@/lib/cn";
@@ -25,6 +16,7 @@ import {
   type StepKey,
   type Tier,
 } from "@/lib/service-schema";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { TagInput } from "./tag-input";
 
 export type StepProps = {
@@ -41,12 +33,7 @@ const tierLabel: Record<Tier, string> = {
 
 /* -------------------------------------------------------------- 1 · Overview */
 
-export function OverviewStep({
-  form,
-  set,
-  err,
-  onSlugEdit,
-}: StepProps & { onSlugEdit: () => void }) {
+export function OverviewStep({ form, set, err }: StepProps) {
   return (
     <Section title="Overview" description="How clients find this service.">
       <TextArea
@@ -90,22 +77,6 @@ export function OverviewStep({
         error={err("tags")}
         max={LIMITS.tags}
         maxLength={LIMITS.tagLength}
-      />
-      <TextField
-        label="Page URL"
-        value={form.slug}
-        onChange={(e) => {
-          onSlugEdit();
-          set("slug", e.target.value.toLowerCase());
-        }}
-        error={err("slug")}
-        maxLength={80}
-        hint={
-          <>
-            vicsmart.studio/services/<strong>{form.slug || "…"}</strong>
-            {form.id && " · Changing this breaks links people already have."}
-          </>
-        }
       />
     </Section>
   );
@@ -378,30 +349,12 @@ export function DescriptionStep({ form, set, err }: StepProps) {
         title="Description"
         description="Briefly describe the service. Clients read this before ordering."
       >
-        <TextField
-          label="Tagline"
-          hint="One line shown on the service card."
-          value={form.tagline}
-          onChange={(e) => set("tagline", e.target.value)}
-          error={err("tagline")}
-          maxLength={120}
-        />
-        <TextArea
-          label="Summary"
-          hint={`First paragraph of “About this service”. ${String(form.summary).length}/400`}
-          rows={3}
-          value={form.summary}
-          onChange={(e) => set("summary", e.target.value)}
-          error={err("summary")}
-          maxLength={400}
-        />
-        <TextArea
+        <RichTextEditor
           label="Full description"
-          optional
-          hint={`Leave a blank line between paragraphs. ${String(form.description).length}/5000`}
-          rows={9}
+          hint="Select text and use B or I to make it bold or italic. Bullets help clients scan."
+          placeholder="What you'll do, what the client gets, and how you work…"
           value={form.description}
-          onChange={(e) => set("description", e.target.value)}
+          onChange={(v) => set("description", v)}
           error={err("description")}
           maxLength={5000}
         />
@@ -457,26 +410,6 @@ export function DescriptionStep({ form, set, err }: StepProps) {
         >
           Add FAQ
         </Button>
-      </Section>
-
-      <Section title="Search engines" description="Optional. Defaults to the title and summary.">
-        <TextField
-          label="SEO title"
-          optional
-          value={form.seoTitle}
-          onChange={(e) => set("seoTitle", e.target.value)}
-          error={err("seoTitle")}
-          maxLength={70}
-        />
-        <TextArea
-          label="SEO description"
-          optional
-          rows={2}
-          value={form.seoDescription}
-          onChange={(e) => set("seoDescription", e.target.value)}
-          error={err("seoDescription")}
-          maxLength={160}
-        />
       </Section>
     </>
   );
@@ -609,122 +542,6 @@ export function RequirementsStep({ form, set, err }: StepProps) {
   );
 }
 
-/* --------------------------------------------------------------- 5 · Gallery */
-
-export function GalleryStep({ form, set, err }: StepProps) {
-  const setMedia = (i: number, patch: Partial<ServiceInput["media"][number]>) =>
-    set(
-      "media",
-      form.media.map((m, j) => (j === i ? { ...m, ...patch } : m)),
-    );
-  return (
-    <>
-      <Section
-        title="Showcase your work"
-        description="A strong cover makes the card stand out. Direct uploads arrive with file storage; for now paste links to images or videos you own."
-      >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_14rem]">
-          <div className="flex flex-col gap-4">
-            <TextField
-              label="Cover image link"
-              optional
-              placeholder="https://… or /images/services/editing.webp"
-              value={form.coverImageUrl}
-              onChange={(e) => set("coverImageUrl", e.target.value)}
-              error={err("coverImageUrl")}
-              hint="16:9, at least 1280×720."
-            />
-            <TextField
-              label="Cover description (alt text)"
-              optional
-              value={form.coverImageAlt}
-              onChange={(e) => set("coverImageAlt", e.target.value)}
-              error={err("coverImageAlt")}
-              maxLength={160}
-            />
-          </div>
-          <Preview url={form.coverImageUrl} kind="IMAGE" label="Cover preview" />
-        </div>
-      </Section>
-
-      <Section
-        title="More images & video"
-        description={`Up to ${LIMITS.gallery} extra items, shown under the cover.`}
-      >
-        <ol className="flex flex-col gap-3">
-          {form.media.map((m, i) => (
-            <ListCard
-              key={i}
-              index={i}
-              count={form.media.length}
-              noun="item"
-              onMove={(d) => set("media", move(form.media, i, d))}
-              onRemove={() =>
-                set(
-                  "media",
-                  form.media.filter((_, j) => j !== i),
-                )
-              }
-            >
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_10rem]">
-                <div className="flex flex-col gap-4">
-                  <div className="grid grid-cols-[9rem_1fr] gap-3">
-                    <SelectField
-                      label="Type"
-                      value={m.kind}
-                      onChange={(e) => setMedia(i, { kind: e.target.value as "IMAGE" | "VIDEO" })}
-                      options={[
-                        { value: "IMAGE", label: "Image" },
-                        { value: "VIDEO", label: "Video" },
-                      ]}
-                    />
-                    <TextField
-                      label="Link"
-                      placeholder={m.kind === "VIDEO" ? "https://….mp4" : "https://….webp"}
-                      value={m.url}
-                      onChange={(e) => setMedia(i, { url: e.target.value })}
-                      error={err(`media.${i}.url`)}
-                    />
-                  </div>
-                  <TextField
-                    label={m.kind === "VIDEO" ? "Caption" : "Description (alt text)"}
-                    optional={m.kind === "VIDEO"}
-                    value={m.alt}
-                    onChange={(e) => setMedia(i, { alt: e.target.value })}
-                    error={err(`media.${i}.alt`)}
-                    maxLength={160}
-                  />
-                </div>
-                <Preview url={m.url} kind={m.kind} label={`Item ${i + 1} preview`} />
-              </div>
-            </ListCard>
-          ))}
-        </ol>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            leadingIcon={<ImageIcon aria-hidden className="size-4" />}
-            disabled={form.media.length >= LIMITS.gallery}
-            onClick={() => set("media", [...form.media, { kind: "IMAGE", url: "", alt: "" }])}
-          >
-            Add image
-          </Button>
-          <Button
-            variant="secondary"
-            leadingIcon={<Film aria-hidden className="size-4" />}
-            disabled={
-              form.media.length >= LIMITS.gallery || form.media.some((m) => m.kind === "VIDEO")
-            }
-            onClick={() => set("media", [...form.media, { kind: "VIDEO", url: "", alt: "" }])}
-          >
-            Add video
-          </Button>
-        </div>
-      </Section>
-    </>
-  );
-}
-
 /* --------------------------------------------------------------- 6 · Publish */
 
 export function PublishStep({
@@ -777,9 +594,9 @@ export function PublishStep({
                     ))}
                   </ul>
                 )}
-                {c.key === "gallery" && c.issues.length === 0 && !form.coverImageUrl && (
+                {c.key === "gallery" && c.issues.length === 0 && form.media.length === 0 && (
                   <p className="mt-0.5 type-body-sm text-on-surface-variant">
-                    No cover yet: a styled placeholder will be shown.
+                    No images yet: a styled placeholder will be shown.
                   </p>
                 )}
               </div>
@@ -909,28 +726,6 @@ function ListCard({
       </div>
       {children}
     </li>
-  );
-}
-
-function Preview({ url, kind, label }: { url: string; kind: "IMAGE" | "VIDEO"; label: string }) {
-  const ok = url.startsWith("/") || url.startsWith("https://");
-  return (
-    <div
-      aria-label={label}
-      role="img"
-      className="relative grid aspect-video place-items-center overflow-hidden rounded-md border border-outline-variant bg-surface-container-low text-on-surface-variant"
-    >
-      {ok && kind === "IMAGE" ? (
-        // eslint-disable-next-line @next/next/no-img-element -- preview of an arbitrary admin-supplied URL
-        <img src={url} alt="" className="absolute inset-0 size-full object-cover" />
-      ) : ok && kind === "VIDEO" ? (
-        <video src={url} muted playsInline className="absolute inset-0 size-full object-cover" />
-      ) : kind === "VIDEO" ? (
-        <Film aria-hidden className="size-6" />
-      ) : (
-        <ImageIcon aria-hidden className="size-6" />
-      )}
-    </div>
   );
 }
 

@@ -48,20 +48,17 @@ export type PublicService = {
   slug: string;
   title: string;
   category: ServiceCategory;
-  tagline: string;
-  summary: string;
+  /** Rich text (see lib/rich-text). */
   description: string;
   billing: BillingType;
-  coverImageUrl: string | null;
-  coverImageAlt: string;
+  /** First gallery item as a still image (an image, or a video's thumbnail). */
+  cover: { url: string; alt: string } | null;
   icon: ServiceIcon;
-  seoTitle: string | null;
-  seoDescription: string | null;
   subcategory: string | null;
   tags: string[];
   /** "What's included" comparison rows, each ticked for the tiers that get it. */
   features: { label: string; tiers: PackageTier[] }[];
-  media: { kind: "IMAGE" | "VIDEO"; url: string; alt: string }[];
+  media: { kind: "IMAGE" | "VIDEO"; url: string; alt: string; posterUrl: string | null }[];
   /** Active packages, Basic → Premium. Always at least one (services without one are hidden). */
   packages: PublicPackage[];
   faqs: { question: string; answer: string }[];
@@ -77,18 +74,15 @@ const select = {
   slug: true,
   title: true,
   category: true,
-  tagline: true,
-  summary: true,
   description: true,
   billing: true,
-  coverImageUrl: true,
-  coverImageAlt: true,
-  seoTitle: true,
-  seoDescription: true,
   subcategory: true,
   tags: true,
   features: { orderBy: { sortOrder: "asc" }, select: { label: true, tiers: true } },
-  media: { orderBy: { sortOrder: "asc" }, select: { kind: true, url: true, alt: true } },
+  media: {
+    orderBy: { sortOrder: "asc" },
+    select: { kind: true, url: true, alt: true, posterUrl: true },
+  },
   packages: {
     where: { isActive: true },
     select: {
@@ -122,9 +116,16 @@ function toPublic(row: Row): PublicService | null {
   );
   if (packages.length === 0) return null;
   const from = packages.reduce((min, p) => (p.priceCents < min.priceCents ? p : min));
+  const first = row.media.find((m) => m.kind === "IMAGE" || m.posterUrl);
+  const cover = first
+    ? {
+        url: first.kind === "IMAGE" ? first.url : first.posterUrl!,
+        alt: first.alt || `${row.title} cover`,
+      }
+    : null;
   return {
     ...row,
-    coverImageAlt: row.coverImageAlt ?? `${row.title} cover`,
+    cover,
     icon: iconFor(row.slug, row.category),
     packages,
     from,
@@ -146,6 +147,19 @@ export async function getPublicService(slug: string): Promise<PublicService | nu
   cacheLife("hours");
   const [row] = await findRows({ slug });
   return row ? toPublic(row) : null;
+}
+
+/** The studio owner shown on service pages (solo studio: the first admin). */
+export async function getStudioProfile() {
+  "use cache";
+  cacheTag(SERVICES_TAG);
+  cacheLife("hours");
+  const admin = await db.user.findFirst({
+    where: { role: "ADMIN" },
+    orderBy: { createdAt: "asc" },
+    select: { name: true, image: true, country: true },
+  });
+  return admin ?? { name: "Victor", image: null, country: null };
 }
 
 /** "3-day delivery", "24h delivery", "Monthly". */

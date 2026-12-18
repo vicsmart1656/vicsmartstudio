@@ -8,6 +8,7 @@ import {
   flattenIssues,
   publishIssues,
   serviceSchema,
+  slugify,
   stepIssues,
   toCents,
   type FieldErrors,
@@ -15,6 +16,12 @@ import {
   type StepKey,
 } from "@/lib/service-schema";
 import { SERVICES_TAG } from "@/lib/services";
+import {
+  deleteUnusedMedia,
+  MediaError,
+  startMediaUpload,
+  type MediaPurpose,
+} from "@/lib/service-media";
 import { requireAdmin } from "@/lib/session";
 
 export type SaveResult =
@@ -39,12 +46,7 @@ export async function saveService(input: ServiceInput, step?: StepKey): Promise<
   if (!parsed.success) return fail(flattenIssues(parsed.error.issues));
   const s = parsed.data;
 
-  if (!s.title || !s.slug) {
-    return fail({
-      ...(!s.title && { title: "Give the service a title first." }),
-      ...(!s.slug && { slug: "Add a page URL." }),
-    });
-  }
+  if (!s.title) return fail({ title: "Give the service a title first." });
   const stepErrors = step ? stepIssues(input, step) : {};
   if (Object.keys(stepErrors).length) return fail(stepErrors);
   if (s.status === "ACTIVE") {
@@ -54,28 +56,26 @@ export async function saveService(input: ServiceInput, step?: StepKey): Promise<
     }
   }
 
-  const clash = await db.service.findFirst({
-    where: { slug: s.slug, ...(s.id ? { NOT: { id: s.id } } : {}) },
-    select: { id: true },
-  });
-  if (clash) return fail({ slug: "Another service already uses this URL." });
+  // The page address is made from the title once, then kept so shared links keep working.
+  const existing = s.id
+    ? await db.service.findUnique({
+        where: { id: s.id },
+        select: { slug: true, media: { select: { url: true, posterUrl: true } } },
+      })
+    : null;
+  if (s.id && !existing) return fail({}, "This service no longer exists.");
+  const slug = existing?.slug ?? (await uniqueSlug(slugify(s.title) || "service"));
 
   const tiers = enabledTiers(s);
   const serviceData = {
     title: s.title,
-    slug: s.slug,
+    slug,
     category: s.category,
     subcategory: s.subcategory || null,
     tags: s.tags,
     billing: s.billing,
     status: s.status,
-    tagline: s.tagline,
-    summary: s.summary,
     description: s.description,
-    coverImageUrl: s.coverImageUrl || null,
-    coverImageAlt: s.coverImageAlt || null,
-    seoTitle: s.seoTitle || null,
-    seoDescription: s.seoDescription || null,
   };
 
   let id: string;
@@ -155,6 +155,7 @@ export async function saveService(input: ServiceInput, step?: StepKey): Promise<
           kind: m.kind,
           url: m.url,
           alt: m.alt,
+          posterUrl: m.kind === "VIDEO" ? m.posterUrl || null : null,
           sortOrder: i,
         })),
       });
@@ -165,11 +166,46 @@ export async function saveService(input: ServiceInput, step?: StepKey): Promise<
     return fail({}, "Saving failed. Please try again.");
   }
 
+  await deleteUnusedMedia(
+    existing?.media.flatMap((m) => [m.url, m.posterUrl ?? ""]) ?? [],
+    s.media.flatMap((m) => [m.url, m.posterUrl]),
+  );
   await audit(user.id, s.id ? "service.updated" : "service.created", "Service", id, {
-    slug: s.slug,
+    slug,
     status: s.status,
     packages: tiers.length,
   });
   updateTag(SERVICES_TAG);
   return { ok: true, id, status: s.status, savedAt: new Date().toISOString() };
+}
+
+async function uniqueSlug(base: string) {
+  for (let n = 1; ; n++) {
+    const slug = n === 1 ? base : `${base.slice(0, 76)}-${n}`;
+    const taken = await db.service.findUnique({ where: { slug }, select: { id: true } });
+    if (!taken) return slug;
+  }
+}
+
+/** Reserve an upload for a gallery image, video or video thumbnail. */
+export async function startServiceMediaUpload(input: {
+  purpose: MediaPurpose;
+  type: string;
+  size: number;
+}): Promise<
+  { url: string; headers: Record<string, string>; mediaUrl: string } | { error: string }
+> {
+  await requireAdmin();
+  if (!["IMAGE", "VIDEO", "POSTER"].includes(input.purpose)) return { error: "Not allowed." };
+  try {
+    return await startMediaUpload({
+      purpose: input.purpose,
+      type: String(input.type),
+      size: Number(input.size),
+    });
+  } catch (err) {
+    if (err instanceof MediaError) return { error: err.message };
+    console.error("[media upload]", err);
+    return { error: "Couldn't start the upload." };
+  }
 }

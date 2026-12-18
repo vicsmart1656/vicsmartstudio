@@ -1,19 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { Film } from "lucide-react";
+import { Play } from "lucide-react";
 import type { ServiceIcon as ServiceIconName } from "@/content/site";
 import { cn } from "@/lib/cn";
 import { MediaImage } from "./media-image";
 import { ServiceIcon } from "./service-icon";
 
-export type GalleryItem = { kind: "IMAGE" | "VIDEO"; url: string; alt: string };
+export type GalleryItem = {
+  kind: "IMAGE" | "VIDEO";
+  url: string;
+  alt: string;
+  posterUrl?: string | null;
+};
 
 /**
  * Service page gallery: a large 16:9 viewer with a thumbnail strip underneath
  * (cover first). Without any media it shows the styled placeholder.
  */
-export function ServiceGallery({ items, icon }: { items: GalleryItem[]; icon: ServiceIconName }) {
+export function ServiceGallery({
+  items,
+  icon,
+  title,
+}: {
+  items: GalleryItem[];
+  icon: ServiceIconName;
+  title: string;
+}) {
   const [active, setActive] = useState(0);
   const current = items[active];
 
@@ -33,17 +46,18 @@ export function ServiceGallery({ items, icon }: { items: GalleryItem[]; icon: Se
           <video
             key={current.url}
             src={current.url}
+            poster={current.posterUrl ?? undefined}
             controls
             playsInline
             preload="metadata"
-            aria-label={current.alt || "Service video"}
+            aria-label={current.alt || `${title}: video`}
             className="absolute inset-0 size-full bg-black object-contain"
           />
         ) : (
           <MediaImage
             key={current.url}
             src={current.url}
-            alt={current.alt}
+            alt={current.alt || `${title}: image ${active + 1}`}
             priority={active === 0}
             sizes="(min-width: 1280px) 800px, (min-width: 1024px) 66vw, 100vw"
           />
@@ -67,9 +81,14 @@ export function ServiceGallery({ items, icon }: { items: GalleryItem[]; icon: Se
                 )}
               >
                 {m.kind === "VIDEO" ? (
-                  <span className="absolute inset-0 grid place-items-center bg-deep-navy text-white">
-                    <Film aria-hidden className="size-5" />
-                  </span>
+                  <>
+                    {m.posterUrl && <MediaImage src={m.posterUrl} alt="" sizes="200px" />}
+                    <span className="absolute inset-0 grid place-items-center bg-black/35 text-white">
+                      <span className="grid size-8 place-items-center rounded-full bg-black/60">
+                        <Play aria-hidden className="size-4 fill-current" />
+                      </span>
+                    </span>
+                  </>
                 ) : (
                   <MediaImage src={m.url} alt="" sizes="200px" />
                 )}

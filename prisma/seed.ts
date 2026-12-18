@@ -32,18 +32,14 @@ async function main() {
       const data = {
         title: s.title,
         category: categoryMap[s.category],
-        tagline: s.tagline,
-        summary: s.summary,
         billing: s.billing === "monthly" ? ("MONTHLY" as const) : ("ONE_TIME" as const),
-        coverImageUrl: s.coverImage,
-        coverImageAlt: s.coverAlt,
         sortOrder: i,
         featured: true,
       };
       const service = await db.service.upsert({
         where: { slug: s.slug },
         update: data,
-        create: { slug: s.slug, status: "ACTIVE", ...data },
+        create: { slug: s.slug, status: "ACTIVE", description: s.summary, ...data },
       });
 
       const delivery = parseDelivery(s.deliveryLabel);

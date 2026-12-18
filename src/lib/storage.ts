@@ -111,6 +111,56 @@ export async function downloadUrl(key: string, name: string, inline: boolean) {
   );
 }
 
+/* ------------------------------------------- Public media (service gallery) */
+
+/** Where the browser PUTs a service image/video. Same idea as uploadTarget, keyed by object key. */
+export async function mediaUploadTarget(key: string, contentType: string, size: number) {
+  if (storageDriver() === "s3") {
+    const url = await getSignedUrl(
+      s3(),
+      new PutObjectCommand({
+        Bucket: bucket(),
+        Key: key,
+        ContentType: contentType,
+        ContentLength: size,
+      }),
+      { expiresIn: UPLOAD_TTL },
+    );
+    return { url, headers: { "Content-Type": contentType } };
+  }
+  const exp = Math.floor(Date.now() / 1000) + UPLOAD_TTL;
+  const q = new URLSearchParams({ key, size: String(size), exp: String(exp) });
+  q.set("sig", sign(`media:${key}.${size}.${exp}`));
+  return { url: `/api/media-upload?${q}`, headers: { "Content-Type": contentType } };
+}
+
+export function validMediaToken(url: URL) {
+  const key = url.searchParams.get("key") ?? "";
+  const size = url.searchParams.get("size") ?? "";
+  const exp = url.searchParams.get("exp");
+  const sig = url.searchParams.get("sig");
+  if (!exp || !sig || Number(exp) * 1000 < Date.now()) return null;
+  const a = Buffer.from(sign(`media:${key}.${size}.${exp}`));
+  const b = Buffer.from(sig);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return { key, size: Number(size) };
+}
+
+/** S3: a short-lived inline URL (supports range requests for video seeking). */
+export async function mediaUrl(key: string) {
+  if (storageDriver() !== "s3") return null;
+  return getSignedUrl(s3(), new GetObjectCommand({ Bucket: bucket(), Key: key }), {
+    expiresIn: 60 * 60,
+  });
+}
+
+/** Local disk: stream bytes [start, end] of a file. */
+export function readLocalRange(key: string, start: number, end: number) {
+  return Readable.toWeb(
+    createReadStream(localPath(key), { start, end }),
+  ) as ReadableStream<Uint8Array>;
+}
+
 /* ------------------------------------------- Small objects (server-side) */
 
 /** Store a small object the server already holds in memory (e.g. a profile photo). */

@@ -9,7 +9,6 @@ import { cn } from "@/lib/cn";
 import {
   STEPS,
   publishIssues,
-  slugify,
   stepIssues,
   stepOf,
   type FieldErrors,
@@ -17,14 +16,8 @@ import {
   type StepKey,
 } from "@/lib/service-schema";
 import { saveService } from "../actions";
-import {
-  DescriptionStep,
-  GalleryStep,
-  OverviewStep,
-  PricingStep,
-  PublishStep,
-  RequirementsStep,
-} from "./steps";
+import { GalleryStep } from "./gallery-step";
+import { DescriptionStep, OverviewStep, PricingStep, PublishStep, RequirementsStep } from "./steps";
 
 type Status = ServiceInput["status"];
 
@@ -48,7 +41,7 @@ const tips: Record<StepKey, { title: string; body: string[] }> = {
   description: {
     title: "Answer before they ask",
     body: [
-      "The summary is the first thing read on the page.",
+      "Open with the result clients get; bold the key promise.",
       "FAQs cut back-and-forth: files, turnaround, revisions.",
     ],
   },
@@ -63,7 +56,7 @@ const tips: Record<StepKey, { title: string; body: string[] }> = {
     title: "Show, don't tell",
     body: [
       "Use work you own the rights to.",
-      "Describe every image so screen-reader users get it too.",
+      "A short video sells best: clients can play it right on the page.",
     ],
   },
   publish: {
@@ -90,7 +83,6 @@ export function ServiceWizard({
   const [form, setForm] = useState<ServiceInput>(initial);
   const [step, setStepState] = useState<StepKey>(initialStep);
   const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
-  const [slugTouched, setSlugTouched] = useState(Boolean(initial.slug));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [notice, setNotice] = useState<{ tone: "error" | "success"; text: string } | null>(
     justCreated
@@ -120,11 +112,7 @@ export function ServiceWizard({
 
   function set<K extends keyof ServiceInput>(key: K, value: ServiceInput[K]) {
     setErrors((e) => (Object.keys(e).length ? {} : e));
-    setForm((f) => {
-      const next = { ...f, [key]: value };
-      if (key === "title" && !slugTouched) next.slug = slugify(String(value));
-      return next;
-    });
+    setForm((f) => ({ ...f, [key]: value }));
   }
 
   function showErrors(e: FieldErrors, text: string) {
@@ -241,14 +229,7 @@ export function ServiceWizard({
             {notice && <FormAlert tone={notice.tone}>{notice.text}</FormAlert>}
           </div>
 
-          {step === "overview" && (
-            <OverviewStep
-              form={form}
-              set={set}
-              err={(k) => errors[k]}
-              onSlugEdit={() => setSlugTouched(true)}
-            />
-          )}
+          {step === "overview" && <OverviewStep form={form} set={set} err={(k) => errors[k]} />}
           {step === "pricing" && <PricingStep form={form} set={set} err={(k) => errors[k]} />}
           {step === "description" && (
             <DescriptionStep form={form} set={set} err={(k) => errors[k]} />

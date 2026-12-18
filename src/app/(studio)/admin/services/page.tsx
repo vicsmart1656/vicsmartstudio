@@ -64,6 +64,11 @@ async function ServiceTable({
       orderBy: [{ sortOrder: "asc" }, { title: "asc" }],
       include: {
         packages: { where: { isActive: true } },
+        media: {
+          orderBy: { sortOrder: "asc" },
+          take: 1,
+          select: { url: true, kind: true, posterUrl: true },
+        },
         // Paid orders only: unpaid checkouts are not real orders yet.
         _count: {
           select: {
@@ -146,9 +151,13 @@ async function ServiceTable({
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
                         <span className="grid h-10 w-16 shrink-0 place-items-center overflow-hidden rounded-sm border border-outline-variant bg-surface-container-low text-primary">
-                          {s.coverImageUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail of an arbitrary URL
-                            <img src={s.coverImageUrl} alt="" className="size-full object-cover" />
+                          {thumb(s.media[0]) ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail of an uploaded file
+                            <img
+                              src={thumb(s.media[0])!}
+                              alt=""
+                              className="size-full object-cover"
+                            />
                           ) : (
                             <ServiceIcon name={icon} className="size-4.5" />
                           )}
@@ -215,4 +224,10 @@ async function ServiceTable({
       </Link>
     </div>
   );
+}
+
+/** A still for the list: the first image, or the first video's thumbnail. */
+function thumb(m: { url: string; kind: string; posterUrl: string | null } | undefined) {
+  if (!m) return null;
+  return m.kind === "IMAGE" ? m.url : m.posterUrl;
 }

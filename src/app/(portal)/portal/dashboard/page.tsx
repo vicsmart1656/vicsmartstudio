@@ -17,7 +17,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { ACTIVE_STATUSES } from "@/lib/order-status";
 import { unreadCounts } from "@/lib/notifications";
-import { categoryLabels, deliveryLabel, getPublicServices } from "@/lib/services";
+import { categoryLabels, deliveryLabel, getPublicServices, getStudioProfile } from "@/lib/services";
 import { requireClient } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -49,6 +49,7 @@ async function Dashboard() {
     getPublicServices(),
     unreadCounts(user),
   ]);
+  const studio = await getStudioProfile();
   const count = (...s: string[]) =>
     counts.filter((c) => s.includes(c.status)).reduce((n, c) => n + c._count, 0);
   const total = counts.reduce((n, c) => n + c._count, 0);
@@ -181,11 +182,10 @@ async function Dashboard() {
                     slug: s.slug,
                     href: `/portal/services/${s.slug}`,
                     title: s.title,
-                    tagline: s.tagline,
                     categoryLabel: categoryLabels[s.category],
                     icon: s.icon,
-                    coverImageUrl: s.coverImageUrl,
-                    coverImageAlt: s.coverImageAlt,
+                    cover: s.cover,
+                    studio: { name: studio.name, image: studio.image },
                     fromCents: s.from.priceCents,
                     currency: s.from.currency,
                     delivery: deliveryLabel(s.packages[0]),

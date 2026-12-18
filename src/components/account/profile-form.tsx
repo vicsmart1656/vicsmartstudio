@@ -16,20 +16,23 @@ export type ProfileValues = {
   timeZone: string;
   businessName: string;
   styleNotes: string;
+  country: string;
 };
 
 /**
- * Name + email for everyone; channel details for clients (`channel` set).
- * The studio's account form passes no `channel`.
+ * Clients: name, email (changeable) and channel details (`channel`).
+ * Studio: name and country (`countries`); no email change here.
  */
 export function ProfileForm({
   initial,
   email,
   channel,
+  countries,
 }: {
   initial: ProfileValues;
   email: string;
   channel?: { niches: readonly string[]; timeZones: string[] };
+  countries?: { code: string; name: string }[];
 }) {
   const [values, setValues] = useState(initial);
   const [saved, setSaved] = useState(initial);
@@ -75,7 +78,19 @@ export function ProfileForm({
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
       <div className="grid gap-5 sm:grid-cols-2">
         <TextField label="Full name" autoComplete="name" maxLength={80} {...field("name")} />
-        <EmailChange email={email} />
+        {countries ? (
+          <SelectField
+            label="Country"
+            hint="Shown next to your name on service pages."
+            options={[
+              { value: "", label: "Not shown" },
+              ...countries.map((c) => ({ value: c.code, label: c.name })),
+            ]}
+            {...field("country")}
+          />
+        ) : (
+          <EmailChange email={email} />
+        )}
 
         {channel && (
           <>

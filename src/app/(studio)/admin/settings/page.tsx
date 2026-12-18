@@ -4,12 +4,12 @@ import { ShieldCheck } from "lucide-react";
 import { AvatarField } from "@/components/account/avatar-field";
 import { BackupCodes } from "@/components/account/backup-codes";
 import { EmailPreferences, type PreferenceCopy } from "@/components/account/email-preferences";
-import { PasswordForm } from "@/components/account/password-form";
 import { ProfileForm } from "@/components/account/profile-form";
 import { Pill, SettingsSection } from "@/components/account/section";
 import { SessionsList } from "@/components/account/sessions-list";
-import { activeSessions, signInMethods } from "@/lib/account";
+import { activeSessions } from "@/lib/account";
 import { authConfig } from "@/lib/auth";
+import { COUNTRIES } from "@/lib/countries";
 import { db } from "@/lib/db";
 import { paymentsMode } from "@/lib/paystack";
 import { requireAdmin } from "@/lib/session";
@@ -51,12 +51,11 @@ export default function AdminSettingsPage() {
 
 async function Settings() {
   const { user, session } = await requireAdmin();
-  const [prefs, methods, sessions] = await Promise.all([
+  const [prefs, sessions] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
-      select: { emailOrders: true, emailMessages: true, emailOffers: true },
+      select: { emailOrders: true, emailMessages: true, emailOffers: true, country: true },
     }),
-    signInMethods(user.id),
     activeSessions(user.id, session.id),
   ]);
 
@@ -65,12 +64,12 @@ async function Settings() {
       <SettingsSection
         id="account"
         title="Your account"
-        description="Clients see your name and photo next to your messages and offers."
+        description="Your name, photo and country appear on service pages and next to your messages."
       >
         <AvatarField
           name={user.name}
           image={user.image ?? null}
-          hint="Square photos work best. Signed-in clients can see it."
+          hint="Square photos work best. Anyone viewing a service page can see it."
         />
         <ProfileForm
           email={user.email}
@@ -82,7 +81,9 @@ async function Settings() {
             timeZone: "",
             businessName: "",
             styleNotes: "",
+            country: prefs.country ?? "",
           }}
+          countries={COUNTRIES}
         />
       </SettingsSection>
 
@@ -100,14 +101,6 @@ async function Settings() {
             marketing: false,
           }}
         />
-      </SettingsSection>
-
-      <SettingsSection
-        id="password"
-        title="Password"
-        description="We'll email you whenever your password changes."
-      >
-        <PasswordForm hasPassword={methods.hasPassword} />
       </SettingsSection>
 
       <SettingsSection

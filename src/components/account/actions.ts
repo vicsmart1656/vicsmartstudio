@@ -1,7 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { APIError } from "better-auth/api";
 import {
   AvatarError,
@@ -17,6 +17,7 @@ import { authErrorMessage } from "@/lib/auth-errors";
 import { db } from "@/lib/db";
 import { emailTemplates, sendEmail } from "@/lib/email";
 import { notifyStudio } from "@/lib/notifications";
+import { SERVICES_TAG } from "@/lib/services";
 import { getSession } from "@/lib/session";
 
 /*
@@ -61,6 +62,7 @@ export async function saveProfile(input: ProfileInput): Promise<Result> {
     niche: input.niche ?? "",
     timeZone: input.timeZone ?? "",
     businessName: input.businessName ?? "",
+    country: input.country ?? "",
     styleNotes: input.styleNotes ?? "",
   });
   if (!parsed.success) {
@@ -70,9 +72,12 @@ export async function saveProfile(input: ProfileInput): Promise<Result> {
       errors: fieldErrors(parsed.error.issues),
     };
   }
-  const { name, ...profile } = parsed.data;
-  await db.user.update({ where: { id: user.id }, data: { name } });
-  if (user.role === "CLIENT") {
+  const { name, country, ...profile } = parsed.data;
+  if (user.role === "ADMIN") {
+    await db.user.update({ where: { id: user.id }, data: { name, country } });
+    updateTag(SERVICES_TAG); // name and country appear on public service pages
+  } else {
+    await db.user.update({ where: { id: user.id }, data: { name } });
     await db.clientProfile.upsert({
       where: { userId: user.id },
       update: profile,
@@ -90,6 +95,7 @@ export async function uploadAvatar(form: FormData): Promise<Result & { image?: s
   if (!(file instanceof File)) return { ok: false, error: "Choose a photo first." };
   try {
     const image = await saveAvatar(session.user.id, new Uint8Array(await file.arrayBuffer()));
+    if (session.user.role === "ADMIN") updateTag(SERVICES_TAG);
     refresh();
     return { ok: true, image, message: "Photo updated." };
   } catch (err) {
@@ -103,6 +109,7 @@ export async function deleteAvatar(): Promise<Result> {
   const session = await account();
   if (!session) return signedOut;
   await removeAvatar(session.user.id);
+  if (session.user.role === "ADMIN") updateTag(SERVICES_TAG);
   refresh();
   return { ok: true, message: "Photo removed." };
 }

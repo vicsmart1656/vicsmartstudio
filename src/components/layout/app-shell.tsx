@@ -1,9 +1,7 @@
-import { ExternalLink } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { StudioNav } from "@/components/layout/studio-nav";
 import { UserMenu } from "@/components/layout/user-menu";
 import { NotificationBell } from "@/components/notifications/notification-popup";
-import { ButtonLink } from "@/components/ui/button";
 
 /**
  * Chrome for the signed-in areas (client portal and admin studio). Static only:
@@ -40,16 +38,6 @@ export function AppShell({
             <StudioNav area={area} />
           </div>
           <span aria-hidden className="mx-1 hidden h-6 w-px bg-outline-variant md:block" />
-          {area === "studio" && (
-            <ButtonLink
-              href="/"
-              variant="ghost"
-              className="hidden md:inline-flex"
-              leadingIcon={<ExternalLink aria-hidden className="size-4" />}
-            >
-              View site
-            </ButtonLink>
-          )}
           <NotificationBell
             href={area === "studio" ? "/admin/notifications" : "/portal/notifications"}
           />

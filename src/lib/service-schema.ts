@@ -47,7 +47,9 @@ export const LIMITS = {
   faqs: 20,
   requirements: 10,
   options: 8,
-  gallery: 4,
+  /** Gallery: up to 3 images and 1 video (gig-style). */
+  images: 3,
+  videos: 1,
 } as const;
 
 export const STEPS = [
@@ -113,16 +115,12 @@ export const serviceSchema = z.object({
     .array(z.object({ label: text(80), tiers: z.array(z.enum(TIERS)) }))
     .transform((a) => a.filter((f) => f.label))
     .pipe(z.array(z.any()).max(LIMITS.features, `Up to ${LIMITS.features} rows.`)),
-  // 3 · Description & FAQ
-  tagline: text(120),
-  summary: text(400),
+  // 3 · Description & FAQ (description is rich text: see lib/rich-text)
   description: text(5000),
   faqs: z
     .array(z.object({ question: text(200), answer: text(1500) }))
     .transform((a) => a.filter((f) => f.question || f.answer))
     .pipe(z.array(z.any()).max(LIMITS.faqs, `Up to ${LIMITS.faqs} questions.`)),
-  seoTitle: text(70),
-  seoDescription: text(160),
   // 4 · Requirements
   requirements: z
     .array(
@@ -135,19 +133,25 @@ export const serviceSchema = z.object({
     )
     .transform((a) => a.filter((r) => r.question))
     .pipe(z.array(z.any()).max(LIMITS.requirements, `Up to ${LIMITS.requirements} questions.`)),
-  // 5 · Gallery
-  coverImageUrl: text(500).refine(isLink, "Use an https:// link or a /path on this site."),
-  coverImageAlt: text(160),
+  // 5 · Gallery (uploaded files; the first item is the cover)
   media: z
     .array(
       z.object({
         kind: z.enum(MEDIA_KINDS),
-        url: text(500).refine(isLink, "Use an https:// link or a /path on this site."),
+        url: text(500).refine(isLink, "Upload the file again."),
         alt: text(160),
+        posterUrl: text(500).refine(isLink, "Upload the thumbnail again."),
       }),
     )
     .transform((a) => a.filter((m) => m.url))
-    .pipe(z.array(z.any()).max(LIMITS.gallery, `Up to ${LIMITS.gallery} items.`)),
+    .refine(
+      (a) => a.filter((m) => m.kind === "IMAGE").length <= LIMITS.images,
+      `Up to ${LIMITS.images} images.`,
+    )
+    .refine(
+      (a) => a.filter((m) => m.kind === "VIDEO").length <= LIMITS.videos,
+      `Only ${LIMITS.videos} video.`,
+    ),
 });
 
 export type ServiceInput = z.input<typeof serviceSchema>;
@@ -176,7 +180,6 @@ export function stepIssues(s: ServiceInput, step: StepKey): FieldErrors {
   const blank = (v: unknown) => String(v ?? "").trim() === "";
   if (step === "overview") {
     if (String(s.title).trim().length < 10) e.title = "Write a title of at least 10 characters.";
-    if (blank(s.slug)) e.slug = "Add a page URL.";
     if (blank(s.subcategory)) e.subcategory = "Pick a subcategory.";
     if (s.tags.filter((t) => t.trim()).length === 0) e.tags = "Add at least one search tag.";
   }
@@ -188,8 +191,7 @@ export function stepIssues(s: ServiceInput, step: StepKey): FieldErrors {
     });
   }
   if (step === "description") {
-    if (blank(s.tagline)) e.tagline = "Add a one-line tagline.";
-    if (blank(s.summary)) e.summary = "Add a short summary.";
+    if (blank(s.description)) e.description = "Describe the service.";
     s.faqs.forEach((f, i) => {
       if (blank(f.question) !== blank(f.answer)) {
         e[`faqs.${i}.${blank(f.question) ? "question" : "answer"}`] = "Fill in both, or remove it.";
@@ -207,14 +209,6 @@ export function stepIssues(s: ServiceInput, step: StepKey): FieldErrors {
       }
     });
   }
-  if (step === "gallery") {
-    if (!blank(s.coverImageUrl) && blank(s.coverImageAlt))
-      e.coverImageAlt = "Describe the cover image.";
-    s.media.forEach((m, i) => {
-      if (!blank(m.url) && m.kind === "IMAGE" && blank(m.alt))
-        e[`media.${i}.alt`] = "Describe this image.";
-    });
-  }
   return e;
 }
 
@@ -228,10 +222,9 @@ export function stepOf(key: string): StepKey {
   const root = key.split(".")[0];
   if (["title", "slug", "category", "subcategory", "tags"].includes(root)) return "overview";
   if (["billing", "multiTier", "packages", "features"].includes(root)) return "pricing";
-  if (["tagline", "summary", "description", "faqs", "seoTitle", "seoDescription"].includes(root))
-    return "description";
+  if (["description", "faqs"].includes(root)) return "description";
   if (root === "requirements") return "requirements";
-  if (["coverImageUrl", "coverImageAlt", "media"].includes(root)) return "gallery";
+  if (root === "media") return "gallery";
   return "publish";
 }
 

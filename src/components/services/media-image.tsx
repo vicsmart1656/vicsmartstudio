@@ -19,7 +19,8 @@ export function MediaImage({
   priority?: boolean;
   className?: string;
 }) {
-  if (src.startsWith("/")) {
+  // Site images go through next/image; uploads (/api/media/…) are already sized.
+  if (src.startsWith("/") && !src.startsWith("/api/")) {
     return (
       <Image
         src={src}

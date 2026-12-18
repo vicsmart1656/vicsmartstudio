@@ -4,22 +4,22 @@ import { getSession } from "@/lib/session";
 import { getObject } from "@/lib/storage";
 
 /**
- * A user's uploaded profile photo. Signed-in only: you can see your own photo,
- * the studio's, and (as an admin) any client's. Never public (PRD §7.12).
+ * A user's uploaded profile photo. The studio's photo is public (shown on
+ * service pages). A client's is private: only that client and admins (PRD §7.12).
  * The URL carries ?v=<version>, so the response can be cached until it changes.
  */
 export async function GET(_req: Request, ctx: RouteContext<"/api/avatars/[userId]">) {
-  const session = await getSession();
-  if (!session) return new Response("Sign in to view photos", { status: 401 });
   const { userId } = await ctx.params;
-
   const target = await db.user.findUnique({
     where: { id: userId },
     select: { role: true, avatarKey: true },
   });
-  const viewer = session.user;
+  // The studio's photo is public (it's on service pages); clients' photos are not.
+  const isStudio = target?.role === "ADMIN";
+  const session = isStudio ? null : await getSession();
+  const viewer = session?.user;
   const allowed =
-    target && (viewer.id === userId || viewer.role === "ADMIN" || target.role === "ADMIN");
+    target && (isStudio || (viewer && (viewer.id === userId || viewer.role === "ADMIN")));
   if (!allowed || !target.avatarKey) return new Response("Not found", { status: 404 });
 
   const bytes = await getObject(target.avatarKey);
@@ -30,7 +30,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/avatars/[userId
       "Content-Length": String(bytes.byteLength),
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "sandbox",
-      "Cache-Control": "private, max-age=31536000, immutable",
+      "Cache-Control": `${isStudio ? "public" : "private"}, max-age=31536000, immutable`,
     },
   });
 }

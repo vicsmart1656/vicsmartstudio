@@ -89,6 +89,7 @@ async function Profile() {
             timeZone: profile?.timeZone ?? "",
             businessName: profile?.businessName ?? "",
             styleNotes: profile?.styleNotes ?? "",
+            country: "",
           }}
           channel={{ niches: NICHES, timeZones: timeZones() }}
         />

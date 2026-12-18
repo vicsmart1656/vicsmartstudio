@@ -1,11 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check, ChevronDown, ChevronRight, House, Minus } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, House, MapPin, Minus } from "lucide-react";
 import { PackagePanel, type PanelPackage } from "@/components/services/package-panel";
 import { ServiceGallery } from "@/components/services/service-gallery";
 import { ServiceViewTracker } from "@/components/services/service-tracker";
+import { RichText } from "@/components/ui/rich-text";
+import { countryName } from "@/lib/countries";
 import { formatMoney } from "@/lib/format";
-import { categoryLabels, deliveryLabel, getPublicService, tierLabels } from "@/lib/services";
+import {
+  categoryLabels,
+  deliveryLabel,
+  getPublicService,
+  getStudioProfile,
+  tierLabels,
+} from "@/lib/services";
 
 export function ServiceSkeleton() {
   return (
@@ -56,9 +64,8 @@ export async function ServiceDetail({
     deliverables: p.deliverables,
   }));
 
-  const about = [service.summary, ...service.description.split(/\n{2,}/)]
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const studio = await getStudioProfile();
+  const country = countryName(studio.country);
 
   return (
     <div className={embedded ? undefined : "bg-surface py-8 lg:py-12"}>
@@ -100,33 +107,33 @@ export async function ServiceDetail({
                 {service.subcategory && ` · ${service.subcategory}`}
               </p>
               <h1 className="type-headline-lg text-balance text-on-surface">{service.title}</h1>
-              <p className="type-body-lg text-on-surface-variant">{service.tagline}</p>
-              <p className="flex items-center gap-2 type-label-lg text-on-surface">
-                <span
-                  aria-hidden
-                  className="grid size-8 place-items-center rounded-full bg-deep-navy text-[13px] font-semibold text-white"
-                >
-                  V
-                </span>
-                Produced by Victor · VicSmart Studio
-              </p>
+              <div className="flex items-center gap-3">
+                {studio.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- the studio's uploaded photo
+                  <img src={studio.image} alt="" className="size-10 rounded-full object-cover" />
+                ) : (
+                  <span
+                    aria-hidden
+                    className="grid size-10 place-items-center rounded-full bg-deep-navy type-label-lg text-white"
+                  >
+                    {studio.name.trim().charAt(0).toUpperCase() || "V"}
+                  </span>
+                )}
+                <div className="flex flex-col">
+                  <span className="type-label-lg text-on-surface">
+                    {studio.name} · VicSmart Studio
+                  </span>
+                  {country && (
+                    <span className="inline-flex items-center gap-1 type-body-sm text-on-surface-variant">
+                      <MapPin aria-hidden className="size-3.5" />
+                      {country}
+                    </span>
+                  )}
+                </div>
+              </div>
             </header>
 
-            <ServiceGallery
-              icon={service.icon}
-              items={[
-                ...(service.coverImageUrl
-                  ? [
-                      {
-                        kind: "IMAGE" as const,
-                        url: service.coverImageUrl,
-                        alt: service.coverImageAlt,
-                      },
-                    ]
-                  : []),
-                ...service.media,
-              ]}
-            />
+            <ServiceGallery icon={service.icon} items={service.media} title={service.title} />
 
             {/* On small screens the package panel sits right after the cover. */}
             <div className="lg:hidden">
@@ -137,11 +144,10 @@ export async function ServiceDetail({
               <h2 id="about-title" className="type-headline-sm text-on-surface">
                 About this service
               </h2>
-              {about.map((p, i) => (
-                <p key={i} className="type-body-md text-pretty text-on-surface-variant">
-                  {p}
-                </p>
-              ))}
+              <RichText
+                source={service.description}
+                className="type-body-md text-pretty text-on-surface-variant"
+              />
             </section>
 
             {service.packages.length > 1 && (

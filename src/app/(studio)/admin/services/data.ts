@@ -24,15 +24,9 @@ export function blankService(): ServiceInput {
     multiTier: false,
     packages: TIERS.map(emptyPackage),
     features: [],
-    tagline: "",
-    summary: "",
     description: "",
     faqs: [],
-    seoTitle: "",
-    seoDescription: "",
     requirements: [],
-    coverImageUrl: "",
-    coverImageAlt: "",
     media: [],
   };
 }
@@ -88,21 +82,20 @@ export async function loadServiceForEditor(id: string) {
       };
     }),
     features,
-    tagline: s.tagline,
-    summary: s.summary,
     description: s.description,
     faqs: s.faqs.map((f) => ({ question: f.question, answer: f.answer })),
-    seoTitle: s.seoTitle ?? "",
-    seoDescription: s.seoDescription ?? "",
     requirements: s.requirements.map((r) => ({
       question: r.question,
       type: r.type,
       options: r.options,
       required: r.required,
     })),
-    coverImageUrl: s.coverImageUrl ?? "",
-    coverImageAlt: s.coverImageAlt ?? "",
-    media: s.media.map((m) => ({ kind: m.kind, url: m.url, alt: m.alt })),
+    media: s.media.map((m) => ({
+      kind: m.kind,
+      url: m.url,
+      alt: m.alt,
+      posterUrl: m.posterUrl ?? "",
+    })),
   };
 
   const live = s.status === "ACTIVE" && s.packages.some((p) => p.isActive);

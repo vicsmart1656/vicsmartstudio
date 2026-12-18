@@ -49,6 +49,8 @@ model User {
   emailOffers         Boolean       @default(true)
   /// Storage key of an uploaded profile photo (image then points at /api/avatars/<id>).
   avatarKey           String?
+  /// ISO 3166 country code, e.g. "NG" (shown on the studio\'s public profile).
+  country             String?
   /// Client asked for their account to be deleted; the studio handles it by hand.
   deletionRequestedAt DateTime?
 
@@ -182,31 +184,25 @@ enum BillingType {
 }
 
 model Service {
-  id             String          @id @default(cuid())
-  slug           String          @unique
-  title          String
-  category       ServiceCategory
-  tagline        String
-  summary        String
-  description    String          @default("")
-  status         ServiceStatus   @default(DRAFT)
-  billing        BillingType     @default(ONE_TIME)
-  coverImageUrl  String?
-  coverImageAlt  String?
-  sortOrder      Int             @default(0)
-  featured       Boolean         @default(false)
-  seoTitle       String?
-  seoDescription String?
+  id          String          @id @default(cuid())
+  slug        String          @unique
+  title       String
+  category    ServiceCategory
+  description String          @default("")
+  status      ServiceStatus   @default(DRAFT)
+  billing     BillingType     @default(ONE_TIME)
+  sortOrder   Int             @default(0)
+  featured    Boolean         @default(false)
   /// Optional finer grouping inside the category, e.g. "Video Editing".
-  subcategory    String?
+  subcategory String?
   /// Up to 5 lowercase search keywords (gig-style tags).
-  tags           String[]
+  tags        String[]
   /// Service page opens by visitors (one per browser tab session).
-  viewCount      Int             @default(0)
+  viewCount   Int             @default(0)
   /// "Continue" (start an order) clicks on the service page.
-  clickCount     Int             @default(0)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  clickCount  Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
 
   packages     ServicePackage[]
   faqs         ServiceFaq[]
@@ -397,6 +393,8 @@ model ServiceMedia {
   kind      MediaKind
   url       String
   alt       String    @default("")
+  /// Video only: thumbnail image shown before it plays.
+  posterUrl String?
   sortOrder Int       @default(0)
 
   @@index([serviceId, sortOrder])

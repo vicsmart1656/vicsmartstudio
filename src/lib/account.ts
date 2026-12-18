@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { isCountryCode } from "@/lib/countries";
 import { db } from "@/lib/db";
 import { deleteObject, putObject, storageDriver } from "@/lib/storage";
 
@@ -88,6 +89,10 @@ export const profileSchema = z.object({
     .refine((v) => !v || timeZones().includes(v), "Pick a time zone from the list.")
     .transform((v) => v || null),
   businessName: optionalText(120, "Business name"),
+  country: z
+    .string()
+    .refine((v) => !v || isCountryCode(v), "Pick a country from the list.")
+    .transform((v) => v || null),
   styleNotes: optionalText(1000, "Style notes"),
 });
 

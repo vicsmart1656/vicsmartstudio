@@ -1,24 +1,22 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Landmark, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDownLeft, Hourglass, Landmark, TrendingUp } from "lucide-react";
 import { Card, FilterTabs } from "@/components/orders/order-parts";
 import { cn } from "@/lib/cn";
-import { db } from "@/lib/db";
 import {
-  balance,
   earnedThisMonth,
   earningCurrencies,
   earningsHistory,
+  inProgress,
   monthlyEarnings,
-  providerName,
   yearTotals,
   type HistoryFilter,
 } from "@/lib/earnings";
 import { formatDate, formatMoney } from "@/lib/format";
 import { toneClasses } from "@/lib/order-status";
 import { requireAdmin } from "@/lib/session";
-import { PayoutMethods, PayoutRowActions, RevenueChart, WithdrawButton } from "./earnings-client";
+import { RevenueChart } from "./earnings-client";
 
 export const metadata: Metadata = { title: "Earnings · Studio" };
 
@@ -35,7 +33,8 @@ export default function EarningsPage({ searchParams }: PageProps<"/admin/earning
       <header>
         <h1 className="type-headline-lg text-on-surface">Earnings</h1>
         <p className="type-body-md text-on-surface-variant">
-          What you&apos;ve earned, what you can withdraw, and every payment and payout.
+          What you&apos;ve earned and every client payment. Paystack pays into your bank
+          automatically.
         </p>
       </header>
       <Suspense
@@ -58,21 +57,13 @@ async function Earnings({ searchParams }: Pick<PageProps<"/admin/earnings">, "se
     (str(sp.show) as HistoryFilter) in FILTERS ? (str(sp.show) as HistoryFilter) : "all";
   const limit = Math.min(Math.max(Number(str(sp.limit)) || PAGE, PAGE), 500);
 
-  const [bal, month, year, chart, history, methodRows] = await Promise.all([
-    balance(currency),
+  const [active, month, year, chart, history] = await Promise.all([
+    inProgress(currency),
     earnedThisMonth(currency),
     yearTotals(currency),
     monthlyEarnings(currency, range),
     earningsHistory(currency, filter, limit),
-    db.payoutMethod.findMany({ orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }] }),
   ]);
-  const methods = methodRows.map((m) => ({
-    id: m.id,
-    provider: m.provider,
-    providerName: providerName(m.provider),
-    label: m.label,
-    isDefault: m.isDefault,
-  }));
   const money = (c: number) => formatMoney(c, currency);
   const monthName = new Intl.DateTimeFormat("en-GB", { month: "long" }).format(new Date());
 
@@ -121,24 +112,6 @@ async function Earnings({ searchParams }: Pick<PageProps<"/admin/earnings">, "se
 
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Stat
-          icon={Wallet}
-          label="Available to withdraw"
-          value={money(bal.availableCents)}
-          note={
-            bal.pendingPayoutCents
-              ? `${money(bal.pendingPayoutCents)} in pending withdrawals`
-              : "From completed orders"
-          }
-          action={
-            <WithdrawButton
-              availableCents={bal.availableCents}
-              currency={currency}
-              methods={methods}
-              size="sm"
-            />
-          }
-        />
-        <Stat
           icon={TrendingUp}
           label={`Earned in ${monthName}`}
           value={money(month.cents)}
@@ -158,12 +131,16 @@ async function Earnings({ searchParams }: Pick<PageProps<"/admin/earnings">, "se
               : "No completed orders yet"
           }
         />
+        <Stat
+          icon={Hourglass}
+          label="In active orders"
+          value={money(active.cents)}
+          note={`${active.orders} paid ${active.orders === 1 ? "order" : "orders"}, earned when approved`}
+        />
       </ul>
       <p className="-mt-2 type-body-sm text-on-surface-variant">
-        {money(bal.inProgressCents)} is in active orders and becomes available when clients approve
-        the work. Amounts are before Paystack fees.
+        Amounts are before Paystack fees. Paystack settles payments into your bank account.
       </p>
-
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
         <Card>
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -233,15 +210,7 @@ async function Earnings({ searchParams }: Pick<PageProps<"/admin/earnings">, "se
         </Card>
       </div>
 
-      <Card title="Payout methods">
-        <p className="-mt-2 type-body-sm text-on-surface-variant">
-          Where you withdraw to. Withdrawals happen in Payoneer, Raenest or your bank; record them
-          here to keep your balance right.
-        </p>
-        <PayoutMethods methods={methods} />
-      </Card>
-
-      <Card title="Payment and payout history">
+      <Card title="Payment history">
         <FilterTabs
           label="Show"
           active={filter}
@@ -254,7 +223,7 @@ async function Earnings({ searchParams }: Pick<PageProps<"/admin/earnings">, "se
         {history.rows.length === 0 ? (
           <p className="type-body-md text-on-surface-variant">
             {filter === "all"
-              ? "Payments from clients and your withdrawals will be listed here."
+              ? "Payments from clients will be listed here."
               : `Nothing ${FILTERS[filter].toLowerCase()} right now.`}
           </p>
         ) : (
@@ -284,50 +253,26 @@ async function Earnings({ searchParams }: Pick<PageProps<"/admin/earnings">, "se
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-start gap-2">
-                        {r.kind === "payment" ? (
-                          <ArrowDownLeft
-                            aria-hidden
-                            className="mt-0.5 size-4 shrink-0 text-success"
-                          />
-                        ) : (
-                          <ArrowUpRight
-                            aria-hidden
-                            className="mt-0.5 size-4 shrink-0 text-on-surface-variant"
-                          />
-                        )}
+                        <ArrowDownLeft
+                          aria-hidden
+                          className="mt-0.5 size-4 shrink-0 text-success"
+                        />
                         <div className="flex flex-col gap-0.5">
-                          {r.href ? (
-                            <Link
-                              href={r.href}
-                              className="text-on-surface hover:text-primary hover:underline"
-                            >
-                              {r.title}
-                            </Link>
-                          ) : (
-                            <span className="text-on-surface">{r.title}</span>
-                          )}
+                          <Link
+                            href={r.href}
+                            className="text-on-surface hover:text-primary hover:underline"
+                          >
+                            {r.title}
+                          </Link>
                           {r.detail && <span className="text-on-surface-variant">{r.detail}</span>}
-                          {r.payoutId && r.status === "PENDING" && (
-                            <div className="mt-1">
-                              <PayoutRowActions payoutId={r.payoutId} />
-                            </div>
-                          )}
                         </div>
                       </div>
                     </td>
                     <td className="px-3 py-3">
-                      <HistoryStatus status={r.status} kind={r.kind} />
+                      <HistoryStatus status={r.status} />
                     </td>
-                    <td
-                      className={cn(
-                        "px-6 py-3 text-right whitespace-nowrap tabular-nums",
-                        r.status === "CANCELLED"
-                          ? "text-on-surface-variant line-through"
-                          : "text-on-surface",
-                      )}
-                    >
-                      {r.cents > 0 ? "+" : "−"}
-                      {money(Math.abs(r.cents))}
+                    <td className="px-6 py-3 text-right whitespace-nowrap text-on-surface tabular-nums">
+                      +{money(r.cents)}
                     </td>
                   </tr>
                 ))}
@@ -354,13 +299,11 @@ function Stat({
   label,
   value,
   note,
-  action,
 }: {
   icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   label: string;
   value: string;
   note: string;
-  action?: React.ReactNode;
 }) {
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-white/80 glass p-5">
@@ -369,36 +312,19 @@ function Stat({
         <Icon aria-hidden className="size-5 text-primary" />
       </div>
       <span className="type-headline-md font-mono text-on-surface tabular-nums">{value}</span>
-      <div className="flex items-center justify-between gap-3">
-        <span className="type-body-sm text-on-surface-variant">{note}</span>
-        {action}
-      </div>
+      <span className="type-body-sm text-on-surface-variant">{note}</span>
     </li>
   );
 }
 
-function HistoryStatus({
-  status,
-  kind,
-}: {
-  status: "PENDING" | "SUCCESSFUL" | "CANCELLED";
-  kind: "payment" | "payout";
-}) {
+function HistoryStatus({ status }: { status: "PENDING" | "SUCCESSFUL" }) {
   const meta = {
     PENDING: {
       label: "Pending",
       tone: "warning" as const,
-      title:
-        kind === "payment"
-          ? "Paid; available once the client approves the work"
-          : "Waiting to arrive",
+      title: "Paid; earned once the client approves the work",
     },
-    SUCCESSFUL: {
-      label: "Successful",
-      tone: "success" as const,
-      title: kind === "payment" ? "Earned" : "Received",
-    },
-    CANCELLED: { label: "Cancelled", tone: "neutral" as const, title: "Didn't go through" },
+    SUCCESSFUL: { label: "Successful", tone: "success" as const, title: "Earned" },
   }[status];
   return (
     <span className="flex flex-col gap-0.5">

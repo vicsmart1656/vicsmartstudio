@@ -16,7 +16,7 @@ export default function AdminLoginPage() {
           </span>
         }
         title="Sign in to Admin Studio"
-        description="Manage services, active client orders, and studio payouts. Two-factor authentication is required."
+        description="Manage services, active client orders, and earnings. Two-factor authentication is required."
       >
         <AdminLoginForm googleEnabled={googleEnabled} />
       </AuthCard>

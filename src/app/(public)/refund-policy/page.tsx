@@ -42,13 +42,20 @@ export default function RefundPolicyPage() {
           ),
         },
         {
-          id: "late",
-          title: "Late delivery: full refund",
+          id: "extension",
+          title: "Extensions",
           body: (
-            <p>
-              If your order hasn&apos;t been delivered by its due date (allowing for any delay
-              caused by waiting on information from you), you can cancel for a full refund.
-            </p>
+            <>
+              <p>
+                If Victor needs more time, he&apos;ll ask you for an extension before the due date,
+                with the reason and a new delivery date. Delays caused by waiting on information
+                from you extend the due date automatically.
+              </p>
+              <p>
+                You can accept the extension or decline it. If you decline, you can cancel the order
+                and get a refund for the work not yet done, as in section 2.
+              </p>
+            </>
           ),
         },
         {

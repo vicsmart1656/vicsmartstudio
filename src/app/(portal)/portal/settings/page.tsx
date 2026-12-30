@@ -142,6 +142,29 @@ async function Settings() {
       </SettingsSection>
 
       <SettingsSection
+        id="delete"
+        title="Delete your account"
+        tone="danger"
+        description="Send a request and Victor will confirm with you before anything is removed."
+      >
+        <DeletionRequest requestedAt={prefs.deletionRequestedAt?.toISOString() ?? null} />
+      </SettingsSection>
+
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/80 glass p-6">
+        <div>
+          <h2 className="type-title-lg text-on-surface">Sign out of VicSmart</h2>
+          <p className="type-body-md text-on-surface-variant">End your session on this browser.</p>
+        </div>
+        <ButtonLink
+          href="/logout"
+          variant="secondary"
+          leadingIcon={<LogOut aria-hidden className="size-4" />}
+        >
+          Log Out
+        </ButtonLink>
+      </section>
+
+      <SettingsSection
         id="privacy"
         title="Privacy"
         description={
@@ -165,29 +188,6 @@ async function Settings() {
           </>
         }
       />
-
-      <SettingsSection
-        id="delete"
-        title="Delete your account"
-        tone="danger"
-        description="Send a request and Victor will confirm with you before anything is removed."
-      >
-        <DeletionRequest requestedAt={prefs.deletionRequestedAt?.toISOString() ?? null} />
-      </SettingsSection>
-
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/80 glass p-6">
-        <div>
-          <h2 className="type-title-lg text-on-surface">Sign out of VicSmart</h2>
-          <p className="type-body-md text-on-surface-variant">End your session on this browser.</p>
-        </div>
-        <ButtonLink
-          href="/logout"
-          variant="secondary"
-          leadingIcon={<LogOut aria-hidden className="size-4" />}
-        >
-          Log Out
-        </ButtonLink>
-      </section>
     </>
   );
 }

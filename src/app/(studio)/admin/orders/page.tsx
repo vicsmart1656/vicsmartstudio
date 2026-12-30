@@ -9,11 +9,11 @@ export const metadata: Metadata = { title: "Orders · Studio" };
 
 const TABS = {
   todo: {
-    label: "To deliver",
+    label: "Active Orders",
     statuses: ["IN_PROGRESS", "REVISION_REQUESTED", "NEEDS_INFORMATION"],
   },
-  review: { label: "With client", statuses: ["AWAITING_APPROVAL"] },
-  unpaid: { label: "Awaiting payment", statuses: ["PENDING_PAYMENT"] },
+  review: { label: "Awaiting Approval", statuses: ["AWAITING_APPROVAL"] },
+  unpaid: { label: "Awaiting Payment", statuses: ["PENDING_PAYMENT"] },
   completed: { label: "Completed", statuses: ["COMPLETED"] },
   closed: { label: "Cancelled", statuses: ["CANCELLED", "REFUNDED", "DISPUTED"] },
 } satisfies Record<string, { label: string; statuses: OrderStatus[] }>;

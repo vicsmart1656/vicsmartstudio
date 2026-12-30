@@ -4,12 +4,17 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  CalendarClock,
   Eye,
+  Layers,
   MessageSquareReply,
   MousePointerClick,
   ShoppingBag,
+  Sparkles,
   TrendingUp,
 } from "lucide-react";
+import { ButtonLink } from "@/components/ui/button";
+import { HeroGlow } from "@/components/ui/hero-glow";
 import { OrderStatusBadge } from "@/components/orders/status-badge";
 import { cn } from "@/lib/cn";
 import { db } from "@/lib/db";
@@ -67,26 +72,71 @@ async function Dashboard() {
   const clicks = traffic._sum.clickCount ?? 0;
   const svc = (s: string) => services.find((x) => x.status === s)?._count ?? 0;
   const now = requestTime();
+  // The order Victor has to deliver soonest.
+  const nextDue = activeList.find((o) => o.status !== "AWAITING_APPROVAL" && o.dueAt);
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="type-headline-md text-on-surface">
-            Welcome back, {user.name.split(" ")[0]}
-          </h1>
-          <p className="type-body-md text-on-surface-variant">
-            {totalActive
-              ? `${totalActive} active ${totalActive === 1 ? "order" : "orders"} · ${unreadNow.messages} unread ${unreadNow.messages === 1 ? "conversation" : "conversations"}`
-              : "No active orders right now."}
-          </p>
+      <header className="relative overflow-hidden rounded-xl bg-deep-navy px-6 py-8 text-white shadow-[0_20px_50px_-24px_rgb(29_78_216/0.6)] sm:px-10 sm:py-10">
+        <HeroGlow />
+        <div className="relative flex flex-wrap items-end justify-between gap-6">
+          <div className="flex max-w-2xl flex-col gap-2">
+            <p className="flex items-center gap-2 type-label-lg text-white/80">
+              <Sparkles aria-hidden className="size-4" />
+              Studio dashboard
+            </p>
+            <h1 className="type-headline-lg">Welcome back, {user.name.split(" ")[0]}</h1>
+            <p className="type-body-lg text-white/90">
+              {totalActive
+                ? `${totalActive} active ${totalActive === 1 ? "order" : "orders"} · ${unreadNow.messages} unread ${unreadNow.messages === 1 ? "conversation" : "conversations"}`
+                : "No active orders right now."}
+            </p>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {nextDue?.dueAt && (
+                <Link
+                  href={`/admin/orders/${nextDue.id}`}
+                  className="flex w-fit items-center gap-2 rounded-full bg-white/12 px-3 py-1 type-body-sm text-white ring-1 ring-white/20 focus-ring hover:bg-white/20"
+                >
+                  <CalendarClock aria-hidden className="size-4" />
+                  Next delivery: {nextDue.service.title} ·{" "}
+                  {nextDue.dueAt.getTime() < now ? "was due" : "due"} {formatDate(nextDue.dueAt)}
+                </Link>
+              )}
+              <p className="flex w-fit items-center gap-2 rounded-full bg-white/12 px-3 py-1 type-body-sm text-white ring-1 ring-white/20">
+                <Layers aria-hidden className="size-4" />
+                Services: {svc("ACTIVE")} active · {svc("DRAFT")} draft · {svc("PAUSED")} paused
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {unreadNow.messages > 0 ? (
+              <ButtonLink
+                href="/admin/messages"
+                variant="inverse"
+                size="lg"
+                trailingIcon={<ArrowRight aria-hidden className="size-4" />}
+              >
+                Reply to messages
+              </ButtonLink>
+            ) : (
+              <ButtonLink
+                href="/admin/orders"
+                variant="inverse"
+                size="lg"
+                trailingIcon={<ArrowRight aria-hidden className="size-4" />}
+              >
+                View orders
+              </ButtonLink>
+            )}
+            <ButtonLink
+              href="/admin/services"
+              size="lg"
+              className="border border-white/40 bg-white/10 text-white hover:bg-white/20 active:bg-white/25"
+            >
+              Manage services
+            </ButtonLink>
+          </div>
         </div>
-        <p className="type-body-sm text-on-surface-variant">
-          Services: {svc("ACTIVE")} active · {svc("DRAFT")} draft · {svc("PAUSED")} paused ·{" "}
-          <Link href="/admin/services" className="text-primary hover:underline">
-            Manage
-          </Link>
-        </p>
       </header>
 
       <section aria-labelledby="perf" className="flex flex-col gap-3">

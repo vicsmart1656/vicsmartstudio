@@ -83,7 +83,9 @@ export function OfferCard({
             Custom offer
           </span>
           <h3 className="type-title-md break-words">{offer.title}</h3>
-          <p className="type-body-sm text-on-surface-variant">{offer.serviceTitle}</p>
+          {offer.title !== offer.serviceTitle && (
+            <p className="type-body-sm text-on-surface-variant">{offer.serviceTitle}</p>
+          )}
         </div>
         <p className="shrink-0 type-headline-sm tabular-nums">{price}</p>
       </header>

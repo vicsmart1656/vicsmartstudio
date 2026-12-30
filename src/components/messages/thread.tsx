@@ -226,12 +226,12 @@ export function Thread({
         </div>
       )}
       {startCall && (
-        <div className="flex items-center gap-3 border-b border-outline-variant/70 px-4 py-2.5 sm:px-6">
+        <div className="flex items-center gap-3 bg-[linear-gradient(120deg,#0B1326_0%,#132a6b_55%,#1D4ED8_100%)] px-4 py-2.5 text-white sm:px-6">
           <PresenceHeader name={otherName} presence={presence} mounted={mounted} />
           {!callsReady && callSetupHref && (
             <a
               href={callSetupHref}
-              className="hidden type-label-md text-primary hover:underline sm:inline"
+              className="hidden rounded-sm type-label-md text-white/90 focus-ring hover:text-white hover:underline sm:inline"
             >
               Set up calls
             </a>
@@ -248,7 +248,7 @@ export function Thread({
                 disabled={calling !== null}
                 aria-label={label}
                 title={callsReady ? label : "Calls aren't set up yet"}
-                className="grid size-10 place-items-center rounded-full border border-outline-variant bg-surface-container-lowest text-primary focus-ring transition-colors hover:bg-primary hover:text-on-primary disabled:opacity-60"
+                className="grid size-10 place-items-center rounded-full border border-white/25 bg-white/10 text-white focus-ring transition-colors hover:bg-white hover:text-primary disabled:opacity-60"
               >
                 {calling === kind ? (
                   <Loader2 aria-hidden className="size-5 animate-spin" />
@@ -606,22 +606,22 @@ function PresenceHeader({
       <span className="relative shrink-0">
         <span
           aria-hidden
-          className="grid size-9 place-items-center rounded-full bg-deep-navy text-xs font-semibold text-white"
+          className="grid size-9 place-items-center rounded-full bg-white/15 text-xs font-semibold text-white ring-1 ring-white/30"
         >
           {name.charAt(0).toUpperCase()}
         </span>
         <span
           aria-hidden
           className={cn(
-            "absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-surface-container-lowest",
-            online ? "bg-success" : "bg-outline",
+            "absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-[#0B1326]",
+            online ? "bg-[#4ade80]" : "bg-white/50",
           )}
         />
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className="truncate type-title-md text-on-surface">{name}</span>
-        <span className="truncate type-body-sm text-on-surface-variant">
-          <span className={cn(online && "font-semibold text-success")}>{status}</span>
+        <span className="truncate type-title-md text-white">{name}</span>
+        <span className="truncate type-body-sm text-white/80">
+          <span className={cn(online && "font-semibold text-[#86efac]")}>{status}</span>
           {local && <span> · Local time {local}</span>}
         </span>
       </span>

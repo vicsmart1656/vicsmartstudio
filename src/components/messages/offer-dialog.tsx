@@ -5,11 +5,23 @@ import { createPortal } from "react-dom";
 import { FileSignature, X } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/button";
 import { SelectField, TextArea, TextField } from "@/components/ui/form";
+import { formatMoney } from "@/lib/format";
 import type { OfferInput } from "@/lib/offers";
 import type { ThreadMessage } from "./thread";
 
+export type OfferPackage = {
+  id: string;
+  title: string;
+  description: string;
+  priceCents: number;
+  currency: string;
+  deliveryValue: number;
+  deliveryUnit: "HOURS" | "DAYS" | "MONTHS";
+  revisionLimit: number;
+};
+
 export type OfferComposer = {
-  services: { id: string; title: string }[];
+  services: { id: string; title: string; packages: OfferPackage[] }[];
   send: (
     input: OfferInput,
   ) => Promise<{ message?: ThreadMessage; error?: string; fieldErrors?: Record<string, string> }>;
@@ -17,13 +29,12 @@ export type OfferComposer = {
 
 const EMPTY: OfferInput = {
   serviceId: "",
-  title: "",
+  packageId: "",
   description: "",
-  deliverables: "",
   price: "",
   currency: "USD",
   deliveryDays: "3",
-  revisions: "2",
+  revisions: "",
   validDays: "7",
 };
 
@@ -56,6 +67,26 @@ export function OfferDialog({
     onChange: (e: { target: { value: string } }) =>
       setValues((v) => ({ ...v, [name]: e.target.value })),
   });
+
+  const packages = composer.services.find((s) => s.id === values.serviceId)?.packages ?? [];
+
+  /** A package fills in its own terms; everything stays editable afterwards. */
+  function pickPackage(packageId: string) {
+    const p = packages.find((x) => x.id === packageId);
+    setValues((v) =>
+      p
+        ? {
+            ...v,
+            packageId,
+            description: p.description || v.description,
+            price: String(p.priceCents / 100),
+            currency: p.currency,
+            deliveryDays: String(toDays(p.deliveryValue, p.deliveryUnit)),
+            revisions: String(p.revisionLimit),
+          }
+        : { ...v, packageId: "" },
+    );
+  }
 
   async function submit() {
     setSending(true);
@@ -125,28 +156,32 @@ export function OfferDialog({
                   placeholder="Pick a service"
                   options={composer.services.map((s) => ({ value: s.id, label: s.title }))}
                   {...field("serviceId")}
+                  onChange={(e) =>
+                    setValues((v) => ({ ...v, serviceId: e.target.value, packageId: "" }))
+                  }
                 />
-                <TextField
-                  label="Title"
-                  maxLength={120}
-                  placeholder="e.g. 4 long-form edits for January"
-                  {...field("title")}
-                />
+                {packages.length > 0 && (
+                  <SelectField
+                    label="Package"
+                    optional
+                    hint="Starts the offer from one of your packages. You can still change the terms."
+                    options={[
+                      { value: "", label: "No package, set my own terms" },
+                      ...packages.map((p) => ({
+                        value: p.id,
+                        label: `${p.title} · ${formatMoney(p.priceCents, p.currency)}`,
+                      })),
+                    ]}
+                    {...field("packageId")}
+                    onChange={(e) => pickPackage(e.target.value)}
+                  />
+                )}
                 <TextArea
-                  label="Scope"
-                  optional
+                  label="Description"
                   rows={4}
                   maxLength={4000}
                   hint="What's included and what you need from them. They see this before paying."
                   {...field("description")}
-                />
-                <TextArea
-                  label="Deliverables"
-                  optional
-                  rows={3}
-                  hint="One per line."
-                  placeholder={"Edited video up to 20 min\nCustom thumbnail"}
-                  {...field("deliverables")}
                 />
                 <div className="grid grid-cols-[1fr_8rem] gap-3">
                   <TextField
@@ -170,7 +205,13 @@ export function OfferDialog({
                     inputMode="numeric"
                     {...field("deliveryDays")}
                   />
-                  <TextField label="Revisions" inputMode="numeric" {...field("revisions")} />
+                  <TextField
+                    label="Revisions"
+                    optional
+                    inputMode="numeric"
+                    placeholder="0"
+                    {...field("revisions")}
+                  />
                   <TextField
                     label="Offer open for (days)"
                     inputMode="numeric"
@@ -201,3 +242,9 @@ export function OfferDialog({
 }
 
 const noop = () => () => {};
+
+function toDays(value: number, unit: OfferPackage["deliveryUnit"]) {
+  if (unit === "HOURS") return Math.max(1, Math.ceil(value / 24));
+  if (unit === "MONTHS") return value * 30;
+  return value;
+}

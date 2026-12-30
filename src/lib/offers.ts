@@ -87,9 +87,9 @@ export const CURRENCIES = ["USD", "NGN"] as const;
 
 export type OfferInput = {
   serviceId: string;
-  title: string;
+  /** Optional: one of the service's packages, whose deliverables the offer copies. */
+  packageId: string;
   description: string;
-  deliverables: string;
   deliveryDays: string;
   revisions: string;
   price: string;
@@ -108,19 +108,13 @@ export class OfferError extends Error {
 
 function parseOffer(input: OfferInput) {
   const errors: Record<string, string> = {};
-  const title = String(input.title ?? "").trim();
   const description = String(input.description ?? "")
     .trim()
     .slice(0, 4000);
-  const deliverables = String(input.deliverables ?? "")
-    .split("\n")
-    .map((d) => d.trim().replace(/^[-•*]\s*/, ""))
-    .filter(Boolean)
-    .slice(0, 20)
-    .map((d) => d.slice(0, 200));
   const int = (v: string) => (/^\d+$/.test(String(v ?? "").trim()) ? Number(v) : NaN);
   const deliveryDays = int(input.deliveryDays);
-  const revisions = int(input.revisions);
+  // Revisions are optional: blank means none.
+  const revisions = String(input.revisions ?? "").trim() ? int(input.revisions) : 0;
   const validDays = int(input.validDays);
   const priceText = String(input.price ?? "")
     .trim()
@@ -130,8 +124,7 @@ function parseOffer(input: OfferInput) {
     : NaN;
   const currency = String(input.currency ?? "");
 
-  if (!title) errors.title = "Give the offer a title.";
-  else if (title.length > 120) errors.title = "Keep the title under 120 characters.";
+  if (!description) errors.description = "Describe what the offer covers.";
   if (!(deliveryDays >= 1 && deliveryDays <= 365)) errors.deliveryDays = "1 to 365 days.";
   if (!(revisions >= 0 && revisions <= 20)) errors.revisions = "0 to 20 revisions.";
   if (!(validDays >= 1 && validDays <= 30)) errors.validDays = "1 to 30 days.";
@@ -143,9 +136,7 @@ function parseOffer(input: OfferInput) {
 
   if (Object.keys(errors).length) throw new OfferError("Check the highlighted fields.", errors);
   return {
-    title,
     description,
-    deliverables,
     deliveryDays,
     revisions,
     priceCents,
@@ -173,6 +164,17 @@ export async function createOffer(
   });
   if (!service)
     throw new OfferError("Check the highlighted fields.", { serviceId: "Pick a service." });
+  const pkg = input.packageId
+    ? await db.servicePackage.findFirst({
+        where: { id: String(input.packageId), serviceId: service.id, isActive: true },
+        select: { title: true, deliverables: true },
+      })
+    : null;
+  if (input.packageId && !pkg)
+    throw new OfferError("Check the highlighted fields.", { packageId: "Pick a package." });
+  // The offer is named after its service, or after the package it's based on.
+  const title = pkg ? `${pkg.title} package` : service.title;
+  const deliverables = pkg?.deliverables ?? [];
 
   const now = new Date();
   const message = await db.$transaction(async (tx) => {
@@ -181,7 +183,9 @@ export async function createOffer(
         conversationId,
         senderId: admin.id,
         fromStudio: true,
-        offer: { create: { ...data, clientId: convo.clientId, serviceId: service.id } },
+        offer: {
+          create: { ...data, title, deliverables, clientId: convo.clientId, serviceId: service.id },
+        },
       },
       include: {
         attachments: { where: { status: "READY" } },
@@ -203,11 +207,11 @@ export async function createOffer(
   await notify(convo.clientId, {
     type: "offer.sent",
     title: "Victor sent you a custom offer",
-    body: `${data.title} · ${price} · ${data.deliveryDays}-day delivery`,
+    body: `${title} · ${price} · ${data.deliveryDays}-day delivery`,
     href: "/portal/messages",
     email: {
-      subject: `Custom offer from Victor: ${data.title}`,
-      text: `Victor sent you a custom offer.\n\n${data.title}\n${price}, ${data.deliveryDays}-day delivery, ${data.revisions} revision${data.revisions === 1 ? "" : "s"}.\n\nReview it and accept here: ${siteUrl("/portal/messages")}\n\nThe offer is open until ${data.expiresAt.toDateString()}.\n\n— VicSmart Studio`,
+      subject: `Custom offer from Victor: ${title}`,
+      text: `Victor sent you a custom offer.\n\n${title}\n${price}, ${data.deliveryDays}-day delivery, ${data.revisions} revision${data.revisions === 1 ? "" : "s"}.\n\nReview it and accept here: ${siteUrl("/portal/messages")}\n\nThe offer is open until ${data.expiresAt.toDateString()}.\n\n— VicSmart Studio`,
     },
   });
   return message;

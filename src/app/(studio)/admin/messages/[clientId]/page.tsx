@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Mail, MapPin } from "lucide-react";
+import { ChevronLeft, MapPin } from "lucide-react";
+import { ClientAvatar, HeroBackdrop } from "@/components/clients/profile-parts";
 import { Thread } from "@/components/messages/thread";
+import { Stars } from "@/components/ui/stars";
 import { Card } from "@/components/orders/order-parts";
 import { OrderStatusBadge } from "@/components/orders/status-badge";
 import { studioMeetingLink } from "@/lib/calls";
@@ -52,15 +54,35 @@ async function AdminThread({ params }: Pick<PageProps<"/admin/messages/[clientId
   });
   if (!client) notFound();
   const convo = await conversationFor(client.id);
-  const [messages, services, meetLink, presence] = await Promise.all([
+  const [messages, services, meetLink, presence, rating] = await Promise.all([
     threadMessages(convo.id),
     db.service.findMany({
       where: { status: { in: ["ACTIVE", "PAUSED", "DRAFT"] } },
       orderBy: [{ status: "asc" }, { sortOrder: "asc" }],
-      select: { id: true, title: true },
+      select: {
+        id: true,
+        title: true,
+        packages: {
+          where: { isActive: true },
+          orderBy: { tier: "asc" },
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            priceCents: true,
+            currency: true,
+            deliveryValue: true,
+            deliveryUnit: true,
+            revisionLimit: true,
+          },
+        },
+      },
     }),
     studioMeetingLink(),
     presenceOf(client.id),
+    db.clientReview
+      .aggregate({ where: { clientId: client.id }, _avg: { rating: true }, _count: true })
+      .then((r) => ({ average: r._avg.rating ?? 0, count: r._count })),
     markRead(convo.id, "studio"),
   ]);
 
@@ -85,25 +107,56 @@ async function AdminThread({ params }: Pick<PageProps<"/admin/messages/[clientId
         />
       </div>
       <aside className="flex flex-col gap-6 lg:col-span-4 lg:pt-12">
-        <Card title="Client">
-          <div className="flex flex-col gap-1 type-body-sm">
-            <a
-              href={`mailto:${client.email}`}
-              className="flex items-center gap-1.5 self-start rounded-sm text-primary focus-ring hover:underline"
+        <section
+          aria-label="Client"
+          className="relative overflow-hidden rounded-lg bg-deep-navy text-white shadow-[0_16px_40px_-20px_rgb(29_78_216/0.55)]"
+        >
+          <HeroBackdrop />
+          <div className="relative flex flex-col gap-4 p-5">
+            <div className="flex items-center gap-3">
+              <ClientAvatar
+                name={client.name}
+                image={client.image}
+                className="size-14 text-xl ring-2 ring-white/25"
+              />
+              <div className="flex min-w-0 flex-col">
+                <Link
+                  href={`/admin/clients/${client.id}`}
+                  className="truncate type-title-lg text-white underline-offset-4 focus-ring hover:underline"
+                >
+                  {client.name}
+                </Link>
+                <span className="flex items-center gap-1.5 type-body-sm text-white/85">
+                  <MapPin aria-hidden className="size-3.5" />
+                  {client.country ? countryName(client.country) : "Country not detected yet"}
+                </span>
+              </div>
+            </div>
+            <Link
+              href={`/admin/clients/${client.id}#reviews`}
+              className="flex items-center justify-between gap-3 rounded-base bg-white/10 px-3 py-2.5 ring-1 ring-white/15 focus-ring transition-colors hover:bg-white/15"
             >
-              <Mail aria-hidden className="size-4" />
-              {client.email}
-            </a>
-            {client.country && (
-              <p className="flex items-center gap-1.5 text-on-surface">
-                <MapPin aria-hidden className="size-4 text-on-surface-variant" />
-                {countryName(client.country)}
-              </p>
-            )}
-            <p className="text-on-surface-variant">Client since {formatDate(client.createdAt)}</p>
+              {rating.count ? (
+                <span className="flex items-center gap-2">
+                  <span className="type-title-md tabular-nums">{rating.average.toFixed(1)}</span>
+                  <Stars rating={Math.round(rating.average)} className="size-3.5" />
+                </span>
+              ) : (
+                <span className="type-body-sm text-white/85">No reviews yet</span>
+              )}
+              <span className="type-label-md text-white/85">
+                {rating.count} {rating.count === 1 ? "review" : "reviews"} →
+              </span>
+            </Link>
+            <dl className="type-body-sm">
+              <div className="text-white/75">
+                <dt className="inline">Client since </dt>
+                <dd className="inline">{formatDate(client.createdAt)}</dd>
+              </div>
+            </dl>
           </div>
-        </Card>
-        <Card title="Orders">
+        </section>
+        <Card title="Orders" className="border-primary/20 bg-primary-container/25">
           {client.orders.length === 0 ? (
             <p className="type-body-sm text-on-surface-variant">No orders yet.</p>
           ) : (

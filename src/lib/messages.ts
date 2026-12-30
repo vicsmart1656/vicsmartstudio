@@ -16,6 +16,8 @@ export type ThreadMessage = {
   attachments: FileView[];
   /** A custom offer card sent by the studio. */
   offer: OfferView | null;
+  /** A call card: someone pressed a call button (Google Meet). */
+  call: { type: "VOICE" | "VIDEO"; url: string } | null;
 };
 
 const withFiles = {
@@ -30,6 +32,8 @@ export const toThread = (m: {
   createdAt: Date;
   attachments: { id: string; name: string; sizeBytes: bigint; contentType: string }[];
   offer: Parameters<typeof toOfferView>[0] | null;
+  callType?: "VOICE" | "VIDEO" | null;
+  callUrl?: string | null;
 }): ThreadMessage => ({
   id: m.id,
   body: m.body,
@@ -37,6 +41,7 @@ export const toThread = (m: {
   createdAt: m.createdAt.toISOString(),
   attachments: m.attachments.map(toFileView),
   offer: m.offer ? toOfferView(m.offer) : null,
+  call: m.callType && m.callUrl ? { type: m.callType, url: m.callUrl } : null,
 });
 
 /** Every client has exactly one thread with the studio, created on first use. */

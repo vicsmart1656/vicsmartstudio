@@ -180,7 +180,7 @@ export function ServiceWizard({
     <div className="flex flex-col gap-6">
       {/* Progress */}
       <nav aria-label="Service setup steps" className="overflow-x-auto">
-        <ol className="flex min-w-max items-center gap-2 rounded-md border border-outline-variant bg-surface-container-lowest px-4 py-3">
+        <ol className="flex min-w-max items-center gap-2 rounded-lg border border-white/80 glass px-4 py-3">
           {STEPS.map((s, i) => {
             const current = s.key === step;
             // Ticks appear once the service exists, so untouched optional steps don't look "done".
@@ -320,7 +320,7 @@ export function ServiceWizard({
         </div>
 
         <aside className="hidden lg:col-span-4 lg:block">
-          <div className="sticky top-24 flex flex-col gap-3 rounded-md border border-outline-variant bg-surface-container-lowest p-5">
+          <div className="sticky top-24 flex flex-col gap-3 rounded-lg border border-white/80 glass p-5">
             <p className="flex items-center gap-2 type-title-md text-on-surface">
               <Lightbulb aria-hidden className="size-5 text-warning" />
               {tips[step].title}

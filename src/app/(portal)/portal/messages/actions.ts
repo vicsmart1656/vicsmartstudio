@@ -1,5 +1,6 @@
 "use server";
 
+import { CallError, startCall, type CallKind } from "@/lib/calls";
 import { FileError } from "@/lib/files";
 import { acceptOffer, declineOffer, offerUpdates, OfferError } from "@/lib/offers";
 import { openCheckout } from "@/lib/orders";
@@ -10,6 +11,7 @@ import {
   sendMessage,
   threadMessages,
 } from "@/lib/messages";
+import { studioPresence } from "@/lib/presence";
 import { requireClient } from "@/lib/session";
 
 export async function sendClientMessage(body: string, attachmentIds: string[] = []) {
@@ -38,12 +40,13 @@ export async function pollClientMessages(after: string | null, offersAfter: stri
   const convo = await findConversation(user.id);
   if (!convo) return { messages: [], offers: [] };
   const since = validDate(after);
-  const [messages, offers] = await Promise.all([
+  const [messages, offers, presence] = await Promise.all([
     threadMessages(convo.id, since ? { after: since } : {}),
     offerUpdates(convo.id, validDate(offersAfter) ?? new Date(0)),
+    studioPresence(),
   ]);
   if (messages.some((m) => m.fromStudio)) await markRead(convo.id, "client");
-  return { messages, offers };
+  return { messages, offers, presence };
 }
 
 /** Accept a custom offer: creates the order, then returns where to pay. */
@@ -85,4 +88,22 @@ export async function declineClientOffer(offerId: string) {
 function validDate(iso: string | null) {
   const d = iso ? new Date(iso) : null;
   return d && !isNaN(+d) ? d : undefined;
+}
+
+/** Call button: post a Google Meet call card and let Victor know. */
+export async function startClientCall(kind: CallKind) {
+  const { user } = await requireClient("/portal/messages");
+  const convo = await conversationFor(user.id);
+  try {
+    const message = await startCall({
+      conversationId: convo.id,
+      sender: { id: user.id, name: user.name, role: "CLIENT" },
+      kind,
+    });
+    return { message };
+  } catch (err) {
+    if (err instanceof CallError) return { error: err.message };
+    console.error("[call]", err);
+    return { error: "Couldn't start the call. Please try again." };
+  }
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { refresh, updateTag } from "next/cache";
 import { APIError } from "better-auth/api";
@@ -13,6 +14,7 @@ import {
   type ProfileInput,
 } from "@/lib/account";
 import { audit, auth } from "@/lib/auth";
+import { normalizeMeetLink } from "@/lib/calls";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { db } from "@/lib/db";
 import { emailTemplates, sendEmail } from "@/lib/email";
@@ -57,13 +59,7 @@ export async function saveProfile(input: ProfileInput): Promise<Result> {
   const { user } = session;
   const parsed = profileSchema.safeParse({
     name: input.name ?? "",
-    channelName: input.channelName ?? "",
-    channelUrl: input.channelUrl ?? "",
-    niche: input.niche ?? "",
-    timeZone: input.timeZone ?? "",
-    businessName: input.businessName ?? "",
     country: input.country ?? "",
-    styleNotes: input.styleNotes ?? "",
   });
   if (!parsed.success) {
     return {
@@ -72,18 +68,14 @@ export async function saveProfile(input: ProfileInput): Promise<Result> {
       errors: fieldErrors(parsed.error.issues),
     };
   }
-  const { name, country, ...profile } = parsed.data;
-  if (user.role === "ADMIN") {
-    await db.user.update({ where: { id: user.id }, data: { name, country } });
-    updateTag(SERVICES_TAG); // name and country appear on public service pages
-  } else {
-    await db.user.update({ where: { id: user.id }, data: { name } });
-    await db.clientProfile.upsert({
-      where: { userId: user.id },
-      update: profile,
-      create: { userId: user.id, ...profile },
-    });
-  }
+  const { name, country } = parsed.data;
+  // Clients' country is detected automatically and can't be changed here.
+  await db.user.update({
+    where: { id: user.id },
+    data: user.role === "ADMIN" ? { name, country } : { name },
+  });
+  // The studio's name and country appear on public service pages.
+  if (user.role === "ADMIN") updateTag(SERVICES_TAG);
   refresh();
   return { ok: true, message: "Profile saved." };
 }
@@ -181,27 +173,34 @@ async function allow(key: string, max: number, windowMs = 10 * 60 * 1000) {
   return true;
 }
 
-export async function changePassword(input: {
-  current: string;
-  next: string;
-  confirm: string;
-  signOutOthers: boolean;
-}): Promise<Result> {
-  const session = await account();
-  if (!session) return signedOut;
+/* Password change: current password, then a code sent to the account email. */
+
+const PW_CODE_TTL = 10 * 60_000;
+const PW_CODE_ATTEMPTS = 5;
+const pwCodeId = (userId: string) => `password-change-${userId}`;
+const hashCode = (code: string) => createHash("sha256").update(code).digest("base64url");
+
+type PasswordInput = { current: string; next: string; confirm: string };
+
+async function checkPasswordInput(
+  session: NonNullable<Awaited<ReturnType<typeof account>>>,
+  input: PasswordInput,
+): Promise<Result | null> {
   const errors = newPasswordErrors(input.next, input.confirm);
   if (!input.current) errors.current = "Enter your current password.";
   if (Object.keys(errors).length)
     return { ok: false, error: "Check the highlighted fields.", errors };
+  if (input.current === input.next) {
+    return {
+      ok: false,
+      error: "Check the highlighted fields.",
+      errors: { next: "Choose a password different from your current one." },
+    };
+  }
   if (!(await allow(`pw:${session.user.id}`, 5))) return tooMany;
-
   try {
-    await auth.api.changePassword({
-      body: {
-        currentPassword: input.current,
-        newPassword: input.next,
-        revokeOtherSessions: Boolean(input.signOutOthers),
-      },
+    await auth.api.verifyPassword({
+      body: { password: input.current },
       headers: await headers(),
     });
   } catch (err) {
@@ -214,12 +213,93 @@ export async function changePassword(input: {
     }
     return { ok: false, error: apiError(err) };
   }
+  return null;
+}
+
+/** Step 1: check the current password, then email a 6-digit code to confirm the change. */
+export async function startPasswordChange(input: PasswordInput): Promise<Result> {
+  const session = await account();
+  if (!session) return signedOut;
+  const problem = await checkPasswordInput(session, input);
+  if (problem) return problem;
+  if (!(await allow(`pw-code:${session.user.id}`, 3))) return tooMany;
+
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const identifier = pwCodeId(session.user.id);
+  await db.$transaction([
+    db.verification.deleteMany({ where: { identifier } }),
+    db.verification.create({
+      data: {
+        id: randomUUID(),
+        identifier,
+        value: `${hashCode(code)}:0`,
+        expiresAt: new Date(Date.now() + PW_CODE_TTL),
+      },
+    }),
+  ]);
+  await sendEmail({ to: session.user.email, ...emailTemplates.passwordChangeCode(code) });
+  return { ok: true, message: `We sent a 6-digit code to ${session.user.email}.` };
+}
+
+/** Step 2: the emailed code confirms it; only then is the password changed. */
+export async function changePassword(
+  input: PasswordInput & { signOutOthers: boolean; code: string },
+): Promise<Result> {
+  const session = await account();
+  if (!session) return signedOut;
+  const code = String(input.code ?? "").replace(/\s/g, "");
+  if (!/^\d{6}$/.test(code)) {
+    return {
+      ok: false,
+      error: "Check the highlighted fields.",
+      errors: { code: "Enter the 6-digit code from the email." },
+    };
+  }
+  const identifier = pwCodeId(session.user.id);
+  const row = await db.verification.findFirst({ where: { identifier } });
+  const [hash, tries] = (row?.value ?? ":0").split(":");
+  if (!row || row.expiresAt < new Date() || Number(tries) >= PW_CODE_ATTEMPTS) {
+    if (row) await db.verification.delete({ where: { id: row.id } });
+    return {
+      ok: false,
+      error: "That code has expired. Send a new one.",
+      errors: { code: "Code expired." },
+    };
+  }
+  if (hash !== hashCode(code)) {
+    await db.verification.update({
+      where: { id: row.id },
+      data: { value: `${hash}:${Number(tries) + 1}` },
+    });
+    return {
+      ok: false,
+      error: "Check the highlighted fields.",
+      errors: { code: "That code isn't right." },
+    };
+  }
+
+  const problem = await checkPasswordInput(session, input);
+  if (problem) return problem;
+  try {
+    await auth.api.changePassword({
+      body: {
+        currentPassword: input.current,
+        newPassword: input.next,
+        revokeOtherSessions: Boolean(input.signOutOthers),
+      },
+      headers: await headers(),
+    });
+  } catch (err) {
+    return { ok: false, error: apiError(err) };
+  }
+  await db.verification.deleteMany({ where: { identifier } });
   void sendEmail({
     to: session.user.email,
     ...emailTemplates.passwordChanged(Boolean(input.signOutOthers)),
   });
   await audit(session.user.id, "auth.password_changed", "User", session.user.id, {
     signedOutOthers: Boolean(input.signOutOthers),
+    confirmedByEmail: true,
   });
   refresh();
   return { ok: true, message: "Password updated." };
@@ -376,4 +456,36 @@ export async function regenerateBackupCodes(
     }
     return { ok: false, error: apiError(err) };
   }
+}
+
+/** Studio: save the Google Meet link used by the call buttons in Messages. */
+export async function saveMeetingLink(
+  raw: string,
+): Promise<
+  { ok: true; message: string; value: string } | { ok: false; error: string; errors?: FieldErrors }
+> {
+  const session = await account();
+  if (!session || session.user.role !== "ADMIN") return signedOut as { ok: false; error: string };
+  const link = normalizeMeetLink(String(raw ?? ""));
+  if (link === null) {
+    return {
+      ok: false,
+      error: "Check the link.",
+      errors: {
+        meetingUrl: "Paste a Google Meet link, like https://meet.google.com/abc-defg-hij.",
+      },
+    };
+  }
+  await db.user.update({ where: { id: session.user.id }, data: { meetingUrl: link || null } });
+  await audit(session.user.id, "calls.link_updated", "User", session.user.id, {
+    set: Boolean(link),
+  });
+  refresh();
+  return {
+    ok: true,
+    value: link,
+    message: link
+      ? "Saved. The call buttons in Messages now open this meeting."
+      : "Calls switched off.",
+  };
 }

@@ -2,19 +2,23 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Mail } from "lucide-react";
+import { ChevronLeft, Mail, MapPin } from "lucide-react";
 import { Thread } from "@/components/messages/thread";
 import { Card } from "@/components/orders/order-parts";
 import { OrderStatusBadge } from "@/components/orders/status-badge";
+import { studioMeetingLink } from "@/lib/calls";
+import { countryName } from "@/lib/countries";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { conversationFor, markRead, threadMessages } from "@/lib/messages";
 import type { OrderSnapshot } from "@/lib/order-status";
+import { presenceOf } from "@/lib/presence";
 import { requireAdmin } from "@/lib/session";
 import {
   pollStudioMessages,
   sendStudioMessage,
   sendStudioOffer,
+  startStudioCall,
   withdrawStudioOffer,
 } from "../actions";
 
@@ -43,19 +47,20 @@ async function AdminThread({ params }: Pick<PageProps<"/admin/messages/[clientId
   const client = await db.user.findFirst({
     where: { id: clientId, role: "CLIENT" },
     include: {
-      clientProfile: true,
       orders: { orderBy: { createdAt: "desc" }, take: 5 },
     },
   });
   if (!client) notFound();
   const convo = await conversationFor(client.id);
-  const [messages, services] = await Promise.all([
+  const [messages, services, meetLink, presence] = await Promise.all([
     threadMessages(convo.id),
     db.service.findMany({
       where: { status: { in: ["ACTIVE", "PAUSED", "DRAFT"] } },
       orderBy: [{ status: "asc" }, { sortOrder: "asc" }],
       select: { id: true, title: true },
     }),
+    studioMeetingLink(),
+    presenceOf(client.id),
     markRead(convo.id, "studio"),
   ]);
 
@@ -73,6 +78,10 @@ async function AdminThread({ params }: Pick<PageProps<"/admin/messages/[clientId
           uploadTarget={client.id}
           offerActions={{ withdraw: withdrawStudioOffer }}
           offerComposer={{ services, send: sendStudioOffer.bind(null, client.id) }}
+          startCall={startStudioCall.bind(null, client.id)}
+          callsReady={Boolean(meetLink)}
+          callSetupHref="/admin/settings#calls-title"
+          presence={presence}
         />
       </div>
       <aside className="flex flex-col gap-6 lg:col-span-4 lg:pt-12">
@@ -85,8 +94,11 @@ async function AdminThread({ params }: Pick<PageProps<"/admin/messages/[clientId
               <Mail aria-hidden className="size-4" />
               {client.email}
             </a>
-            {client.clientProfile?.channelName && (
-              <p className="text-on-surface">Channel: {client.clientProfile.channelName}</p>
+            {client.country && (
+              <p className="flex items-center gap-1.5 text-on-surface">
+                <MapPin aria-hidden className="size-4 text-on-surface-variant" />
+                {countryName(client.country)}
+              </p>
             )}
             <p className="text-on-surface-variant">Client since {formatDate(client.createdAt)}</p>
           </div>

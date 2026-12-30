@@ -9,12 +9,16 @@ import {
   RotateCcw,
   ShoppingBag,
   UserX,
+  Star,
+  Video,
 } from "lucide-react";
 import { formatDate } from "@/lib/format";
 
 /** Icon per notification type (shared by the page and the bell popup). */
 export const notificationIcons: Record<string, typeof Bell> = {
   message: MessageSquare,
+  "call.started": Video,
+  "review.received": Star,
   "payment.succeeded": CreditCard,
   "order.paid": ShoppingBag,
   "order.delivered": PackageCheck,

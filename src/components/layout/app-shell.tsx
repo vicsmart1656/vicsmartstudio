@@ -16,7 +16,8 @@ export function AppShell({
 }) {
   const home = area === "studio" ? "/admin/dashboard" : "/portal/dashboard";
   return (
-    <div className="flex min-h-dvh flex-col bg-surface">
+    <div className="relative isolate flex min-h-dvh flex-col bg-surface">
+      <Backdrop />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-base focus:bg-primary focus:px-3 focus:py-2 focus:text-on-primary"
@@ -47,6 +48,22 @@ export function AppShell({
       <main id="main" className="page-container flex-1 py-8 lg:py-10">
         {children}
       </main>
+    </div>
+  );
+}
+
+/**
+ * Soft color glows fixed behind every signed-in page, so the frosted ("glass")
+ * panels have color to blur. Text always sits on a mostly-white panel, never
+ * directly on the glows.
+ */
+function Backdrop() {
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+      <div className="absolute -top-24 -left-24 size-[36rem] rounded-full bg-primary/20 blur-3xl" />
+      <div className="absolute top-1/4 -right-32 size-[40rem] rounded-full bg-[#c4b5fd]/40 blur-3xl" />
+      <div className="absolute -bottom-40 left-1/4 size-[34rem] rounded-full bg-tertiary-container/80 blur-3xl" />
+      <div className="absolute right-1/4 -bottom-24 size-[28rem] rounded-full bg-[#99f6e4]/40 blur-3xl" />
     </div>
   );
 }

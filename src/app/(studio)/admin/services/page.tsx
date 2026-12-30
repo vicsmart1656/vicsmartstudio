@@ -118,7 +118,7 @@ async function ServiceTable({
           No {statusLabel[tab].toLowerCase()} services.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-outline-variant bg-surface-container-lowest">
+        <div className="overflow-x-auto rounded-lg border border-white/80 glass">
           <table className="w-full min-w-[720px] text-left">
             <thead className="border-b border-outline-variant bg-surface-container-low">
               <tr className="type-label-md text-on-surface-variant uppercase">

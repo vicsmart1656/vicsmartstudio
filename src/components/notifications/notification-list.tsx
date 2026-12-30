@@ -40,7 +40,7 @@ export async function NotificationList({ userId }: { userId: string }) {
           <p>No notifications yet. Deliveries, messages and payments will show up here.</p>
         </EmptyState>
       ) : (
-        <ul className="divide-y divide-outline-variant overflow-hidden rounded-md border border-outline-variant bg-surface-container-lowest">
+        <ul className="divide-y divide-outline-variant overflow-hidden rounded-lg border border-white/80 glass">
           {items.map((n) => {
             const Icon = iconFor(n.type);
             return (

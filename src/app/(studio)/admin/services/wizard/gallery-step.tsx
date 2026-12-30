@@ -145,7 +145,7 @@ export function GalleryStep({ form, set, err }: StepProps) {
   };
 
   return (
-    <section className="flex flex-col gap-5 rounded-md border border-outline-variant bg-surface-container-lowest p-6 lg:p-8">
+    <section className="flex flex-col gap-5 rounded-lg border border-white/80 glass p-6 lg:p-8">
       <header className="flex flex-col gap-1">
         <h2 className="type-title-lg text-on-surface">Gallery</h2>
         <p className="type-body-md text-on-surface-variant">

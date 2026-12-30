@@ -5,6 +5,7 @@ import { AvatarField } from "@/components/account/avatar-field";
 import { BackupCodes } from "@/components/account/backup-codes";
 import { EmailPreferences, type PreferenceCopy } from "@/components/account/email-preferences";
 import { ProfileForm } from "@/components/account/profile-form";
+import { MeetingLinkForm } from "@/components/account/meeting-link-form";
 import { Pill, SettingsSection } from "@/components/account/section";
 import { SessionsList } from "@/components/account/sessions-list";
 import { activeSessions } from "@/lib/account";
@@ -35,7 +36,7 @@ const preferenceCopy: PreferenceCopy = {
 
 export default function AdminSettingsPage() {
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <header>
         <h1 className="type-headline-md text-on-surface">Account settings</h1>
         <p className="type-body-md text-on-surface-variant">
@@ -54,7 +55,13 @@ async function Settings() {
   const [prefs, sessions] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
-      select: { emailOrders: true, emailMessages: true, emailOffers: true, country: true },
+      select: {
+        emailOrders: true,
+        emailMessages: true,
+        emailOffers: true,
+        country: true,
+        meetingUrl: true,
+      },
     }),
     activeSessions(user.id, session.id),
   ]);
@@ -73,18 +80,19 @@ async function Settings() {
         />
         <ProfileForm
           email={user.email}
-          initial={{
-            name: user.name,
-            channelName: "",
-            channelUrl: "",
-            niche: "",
-            timeZone: "",
-            businessName: "",
-            styleNotes: "",
-            country: prefs.country ?? "",
-          }}
+          initial={{ name: user.name, country: prefs.country ?? "" }}
           countries={COUNTRIES}
+          countryHint="Shown next to your name on service pages."
         />
+      </SettingsSection>
+
+      <SettingsSection
+        id="calls"
+        title="Calls"
+        description="The phone and video buttons in Messages share this Google Meet link with the client, on your side and theirs."
+        badge={prefs.meetingUrl ? <Pill tone="success">On</Pill> : <Pill>Off</Pill>}
+      >
+        <MeetingLinkForm initial={prefs.meetingUrl ?? ""} />
       </SettingsSection>
 
       <SettingsSection

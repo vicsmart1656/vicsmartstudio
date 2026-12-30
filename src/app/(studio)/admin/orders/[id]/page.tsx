@@ -15,6 +15,7 @@ import { db } from "@/lib/db";
 import { formatDate, formatMoney } from "@/lib/format";
 import { briefAnswers, type OrderSnapshot } from "@/lib/order-status";
 import { requireAdmin } from "@/lib/session";
+import { ReviewForm } from "./review-form";
 import { CancelOrder, DeliverForm } from "./studio-actions";
 
 export const metadata: Metadata = { title: "Order · Studio" };
@@ -34,6 +35,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[id]">, "par
     where: { id },
     include: {
       client: { select: { name: true, email: true, createdAt: true } },
+      review: true,
       payments: { orderBy: { createdAt: "desc" } },
       events: {
         orderBy: { createdAt: "desc" },
@@ -97,6 +99,19 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[id]">, "par
           )}
           {delivery && (
             <DeliveryNote note={deliveryNote} at={delivery.createdAt} files={delivery.files} />
+          )}
+          {order.status === "COMPLETED" && (
+            <Card title={order.review ? "Your review of this client" : "Review this client"}>
+              <ReviewForm
+                orderId={order.id}
+                clientName={order.client.name}
+                initial={
+                  order.review
+                    ? { rating: order.review.rating, comment: order.review.comment }
+                    : null
+                }
+              />
+            </Card>
           )}
           <BriefAnswers answers={briefAnswers(order.briefData)} />
         </div>

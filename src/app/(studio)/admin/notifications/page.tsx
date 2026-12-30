@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Notifications · Studio" };
 
 export default function NotificationsPage() {
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <header>
         <h1 className="type-headline-md text-on-surface">Notifications</h1>
         <p className="type-body-md text-on-surface-variant">

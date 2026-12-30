@@ -7,93 +7,17 @@ import { deleteObject, putObject, storageDriver } from "@/lib/storage";
 
 /* -------------------------------------------------------------- Profile */
 
-/** Channel niches offered on the profile (free text is not accepted, so reports stay clean). */
-export const NICHES = [
-  "Tech & AI",
-  "Hardware & Gadgets",
-  "Finance & Investing",
-  "Business & Marketing",
-  "SaaS & Creator Business",
-  "Documentary & Video Essays",
-  "Education & How-to",
-  "Gaming",
-  "Entertainment & Comedy",
-  "Lifestyle & Vlogs",
-  "Health & Fitness",
-  "Food & Cooking",
-  "Travel",
-  "Beauty & Fashion",
-  "Music",
-  "Kids & Family",
-  "Other",
-] as const;
-
-export function timeZones(): string[] {
-  try {
-    return Intl.supportedValuesOf("timeZone");
-  } catch {
-    return ["UTC"];
-  }
-}
-
-/** Accepts a full URL, a bare domain path or an @handle; returns an https URL. */
-function normalizeChannelUrl(raw: string) {
-  const v = raw.trim();
-  if (!v) return "";
-  if (/^@[\w.-]{2,100}$/.test(v)) return `https://www.youtube.com/${v}`;
-  const withScheme = /^https?:\/\//i.test(v) ? v : `https://${v}`;
-  try {
-    const url = new URL(withScheme);
-    if (!url.hostname.includes(".")) return null;
-    url.protocol = "https:";
-    return url.toString();
-  } catch {
-    return null;
-  }
-}
-
-const optionalText = (max: number, label: string) =>
-  z
-    .string()
-    .trim()
-    .max(max, `${label} can be at most ${max} characters.`)
-    .transform((v) => v || null);
-
+/** Name and country: all a profile holds (clients and the studio alike). */
 export const profileSchema = z.object({
   name: z
     .string()
     .trim()
     .min(1, "Enter your name.")
     .max(80, "Your name can be at most 80 characters."),
-  channelName: optionalText(100, "Channel name"),
-  channelUrl: z
-    .string()
-    .max(300, "That link is too long.")
-    .transform((v, ctx) => {
-      const url = normalizeChannelUrl(v);
-      if (url === null) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Enter a valid link, e.g. youtube.com/@yourchannel.",
-        });
-        return z.NEVER;
-      }
-      return url || null;
-    }),
-  niche: z
-    .string()
-    .refine((v) => !v || (NICHES as readonly string[]).includes(v), "Pick a niche from the list.")
-    .transform((v) => v || null),
-  timeZone: z
-    .string()
-    .refine((v) => !v || timeZones().includes(v), "Pick a time zone from the list.")
-    .transform((v) => v || null),
-  businessName: optionalText(120, "Business name"),
   country: z
     .string()
     .refine((v) => !v || isCountryCode(v), "Pick a country from the list.")
     .transform((v) => v || null),
-  styleNotes: optionalText(1000, "Style notes"),
 });
 
 export type ProfileInput = z.input<typeof profileSchema>;

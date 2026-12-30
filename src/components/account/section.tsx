@@ -23,8 +23,8 @@ export function SettingsSection({
     <section
       aria-labelledby={`${id}-title`}
       className={cn(
-        "flex flex-col gap-5 rounded-md border bg-surface-container-lowest p-6 lg:p-8",
-        tone === "danger" ? "border-error/40" : "border-outline-variant",
+        "flex flex-col gap-5 rounded-lg border glass p-6 lg:p-8",
+        tone === "danger" ? "border-error/40" : "border-white/80",
         className,
       )}
     >

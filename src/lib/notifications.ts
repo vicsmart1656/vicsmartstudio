@@ -67,7 +67,7 @@ export async function notify(userId: string, input: NotifyInput) {
  * (payment receipts and anything not covered by a preference).
  */
 function emailCategory(type: string): "emailOrders" | "emailMessages" | "emailOffers" | null {
-  if (type === "message") return "emailMessages";
+  if (type === "message" || type.startsWith("call.")) return "emailMessages";
   if (type.startsWith("offer.")) return "emailOffers";
   if (type.startsWith("order.")) return "emailOrders";
   return null;

@@ -17,7 +17,9 @@ let timer: ReturnType<typeof setInterval> | undefined;
 let inflight: Promise<void> | null = null;
 
 export function refreshUnread() {
-  inflight ??= fetch("/api/me/counts", { cache: "no-store" })
+  inflight ??= fetch(`/api/me/counts?tz=${encodeURIComponent(browserZone())}`, {
+    cache: "no-store",
+  })
     .then((r) => (r.ok ? (r.json() as Promise<Unread>) : null))
     .then((next) => {
       if (
@@ -61,4 +63,12 @@ export function useUnread() {
     () => state,
     () => EMPTY,
   );
+}
+
+function browserZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+  } catch {
+    return "";
+  }
 }

@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Thread } from "@/components/messages/thread";
 import { conversationFor, markRead, threadMessages } from "@/lib/messages";
+import { studioMeetingLink } from "@/lib/calls";
+import { studioPresence } from "@/lib/presence";
 import { requireClient } from "@/lib/session";
 import {
   acceptClientOffer,
   declineClientOffer,
+  startClientCall,
   pollClientMessages,
   sendClientMessage,
 } from "./actions";
@@ -31,7 +34,7 @@ export default function ClientMessagesPage() {
       </header>
       <Suspense
         fallback={
-          <div className="h-[calc(100dvh-15rem)] min-h-[440px] animate-pulse rounded-md border border-outline-variant bg-surface-container-lowest" />
+          <div className="h-[calc(100dvh-15rem)] min-h-[440px] animate-pulse rounded-lg border border-white/80 glass" />
         }
       >
         <ClientThread />
@@ -43,7 +46,12 @@ export default function ClientMessagesPage() {
 async function ClientThread() {
   const { user } = await requireClient("/portal/messages");
   const convo = await conversationFor(user.id);
-  const [messages] = await Promise.all([threadMessages(convo.id), markRead(convo.id, "client")]);
+  const [messages, meetLink, presence] = await Promise.all([
+    threadMessages(convo.id),
+    studioMeetingLink(),
+    studioPresence(),
+    markRead(convo.id, "client"),
+  ]);
   return (
     <Thread
       initial={messages}
@@ -53,6 +61,9 @@ async function ClientThread() {
       send={sendClientMessage}
       poll={pollClientMessages}
       offerActions={{ accept: acceptClientOffer, decline: declineClientOffer }}
+      startCall={startClientCall}
+      callsReady={Boolean(meetLink)}
+      presence={presence}
     />
   );
 }

@@ -25,10 +25,7 @@ export function Card({
 }) {
   return (
     <section
-      className={cn(
-        "flex flex-col gap-4 rounded-md border border-outline-variant bg-surface-container-lowest p-6",
-        className,
-      )}
+      className={cn("flex flex-col gap-4 rounded-lg border border-white/80 glass p-6", className)}
     >
       {title && <h2 className="type-title-lg text-on-surface">{title}</h2>}
       {children}
@@ -247,9 +244,23 @@ export type OrderRow = {
 };
 
 /** Order list used by the client portal and the studio. */
-export function OrderList({ orders, hrefBase }: { orders: OrderRow[]; hrefBase: string }) {
+export function OrderList({
+  orders,
+  hrefBase,
+  className,
+}: {
+  orders: OrderRow[];
+  hrefBase: string;
+  /** Replaces the default surface (border and background), e.g. "glass". */
+  className?: string;
+}) {
   return (
-    <ul className="divide-y divide-outline-variant overflow-hidden rounded-md border border-outline-variant bg-surface-container-lowest">
+    <ul
+      className={cn(
+        "divide-y divide-outline-variant overflow-hidden rounded-md",
+        className ?? "rounded-lg border border-white/80 glass",
+      )}
+    >
       {orders.map((o) => {
         const s = o.scopeSnapshot as OrderSnapshot;
         return (

@@ -322,7 +322,7 @@ function Metric({
     <li>
       <Link
         href={href}
-        className="flex h-full flex-col gap-1.5 rounded-md border border-outline-variant bg-surface-container-lowest p-4 focus-ring transition-colors hover:border-primary"
+        className="flex h-full flex-col gap-1.5 rounded-lg border border-white/80 glass p-4 focus-ring transition-colors hover:border-primary/60"
       >
         <span className="flex items-center justify-between gap-2 type-label-md text-on-surface-variant">
           {label}
@@ -347,7 +347,7 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col overflow-hidden rounded-md border border-outline-variant bg-surface-container-lowest">
+    <section className="flex flex-col overflow-hidden rounded-lg border border-white/80 glass">
       <header className="flex items-center justify-between gap-3 border-b border-outline-variant px-5 py-4">
         <h2 className="type-title-lg text-on-surface">{title}</h2>
         <Link

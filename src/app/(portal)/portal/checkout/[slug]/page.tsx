@@ -75,7 +75,7 @@ async function Checkout({
         <aside className="lg:col-span-5">
           <section
             aria-labelledby="summary-title"
-            className="sticky top-24 flex flex-col gap-4 rounded-md border border-outline-variant bg-surface-container-lowest p-6"
+            className="sticky top-24 flex flex-col gap-4 rounded-lg border border-white/80 glass p-6"
           >
             <h2 id="summary-title" className="type-title-lg text-on-surface">
               Order summary

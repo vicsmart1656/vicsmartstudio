@@ -138,7 +138,7 @@ async function ClientOrder({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-6 lg:col-span-7">
           {order.status === "PENDING_PAYMENT" && (
-            <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-outline-variant bg-surface-container-lowest p-6">
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/80 glass p-6">
               <div className="flex flex-col gap-1">
                 <h2 className="type-title-lg text-on-surface">Payment needed</h2>
                 <p className="type-body-sm text-on-surface-variant">

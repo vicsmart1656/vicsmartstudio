@@ -2,6 +2,8 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "./auth";
+import { isCountryCode } from "./countries";
+import { db } from "./db";
 
 /**
  * Server-side session guards. These are the real authorization boundary
@@ -19,7 +21,29 @@ export async function requireClient(returnTo = "/portal/dashboard") {
   const { user } = session;
   if (user.role === "ADMIN") redirect("/admin/dashboard");
   if (user.accountStatus !== "ACTIVE") redirect("/login?error=inactive");
+  await detectCountry(user.id);
   return session;
+}
+
+/** Users whose country is already known (or was just set), so each is checked once per server. */
+const countryChecked = new Set<string>();
+
+/**
+ * Record a client's country the first time we can tell it, from the hosting
+ * provider's location header (Vercel or Cloudflare). It's never overwritten,
+ * so it stays the country they joined from. Local development has no header.
+ */
+async function detectCountry(userId: string) {
+  if (countryChecked.has(userId)) return;
+  const h = await headers();
+  const code = (h.get("x-vercel-ip-country") ?? h.get("cf-ipcountry") ?? "").toUpperCase();
+  if (!isCountryCode(code)) return;
+  try {
+    await db.user.updateMany({ where: { id: userId, country: null }, data: { country: code } });
+    countryChecked.add(userId);
+  } catch (err) {
+    console.error("[country]", err);
+  }
 }
 
 /**

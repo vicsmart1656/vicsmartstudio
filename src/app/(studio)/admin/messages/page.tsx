@@ -74,7 +74,7 @@ async function Inbox({ searchParams }: Pick<PageProps<"/admin/messages">, "searc
           <p>{tab === "unread" ? "You're all caught up." : "No conversations yet."}</p>
         </EmptyState>
       ) : (
-        <ul className="divide-y divide-outline-variant overflow-hidden rounded-md border border-outline-variant bg-surface-container-lowest">
+        <ul className="divide-y divide-outline-variant overflow-hidden rounded-lg border border-white/80 glass">
           {shown.map((t) => {
             const last = t.messages[0];
             const unread = unreadIds.has(t.id);

@@ -50,7 +50,7 @@ export function CheckoutForm({
 
       {state.error && <FormAlert tone="error">{state.error}</FormAlert>}
 
-      <section className="flex flex-col gap-4 rounded-md border border-outline-variant bg-surface-container-lowest p-6">
+      <section className="flex flex-col gap-4 rounded-lg border border-white/80 glass p-6">
         <header>
           <h2 className="type-title-lg text-on-surface">Project details</h2>
           <p className="type-body-sm text-on-surface-variant">
@@ -85,7 +85,7 @@ export function CheckoutForm({
         )}
       </section>
 
-      <section className="flex flex-col gap-4 rounded-md border border-outline-variant bg-surface-container-lowest p-6">
+      <section className="flex flex-col gap-4 rounded-lg border border-white/80 glass p-6">
         <Checkbox
           name="terms"
           label={

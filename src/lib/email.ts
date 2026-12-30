@@ -73,6 +73,10 @@ export const emailTemplates = {
     subject: "New VicSmart backup codes were created",
     text: `New two-factor backup codes were just created for your VicSmart studio account. Your old codes no longer work.\n\nIf this wasn't you, change your password right away.${signature}`,
   }),
+  passwordChangeCode: (code: string) => ({
+    subject: `${code} is your code to change your VicSmart password`,
+    text: `Someone (hopefully you) asked to change your VicSmart password. Enter this code to confirm: ${code}\n\nIt expires in 10 minutes. If this wasn't you, don't share the code: your password stays the same, and you should change it soon.${signature}`,
+  }),
   passwordChanged: (otherDevicesSignedOut = true) => ({
     subject: "Your VicSmart password was changed",
     text: `Your VicSmart password was just changed${otherDevicesSignedOut ? " and other devices were signed out" : ""}.\n\nIf this wasn't you, reset your password immediately and contact victor@vicsmart.studio.${signature}`,

@@ -51,6 +51,12 @@ model User {
   avatarKey           String?
   /// ISO 3166 country code, e.g. "NG" (shown on the studio\'s public profile).
   country             String?
+  /// Last time the user had the site open (updated at most once a minute).
+  lastSeenAt          DateTime?
+  /// IANA time zone from their browser, e.g. "Africa/Lagos" (for "local time" in chat).
+  timeZone            String?
+  /// Studio only: the Google Meet link the call buttons in Messages share.
+  meetingUrl          String?
   /// Client asked for their account to be deleted; the studio handles it by hand.
   deletionRequestedAt DateTime?
 
@@ -65,6 +71,7 @@ model User {
   messages      Message[]
   notifications Notification[]
   offers        CustomOffer[]  @relation("OfferClient")
+  reviews       ClientReview[] @relation("ClientReviews")
   uploads       FileAsset[]    @relation("FileUploader")
   clientFiles   FileAsset[]    @relation("FileOwner")
 
@@ -303,6 +310,8 @@ model Order {
   files    FileAsset[]
   /// Set when the order came from an accepted custom offer.
   offer    CustomOffer?
+  /// Victor's review of the client, once the order is completed.
+  review   ClientReview?
 
   @@index([clientId, status])
   @@index([status, dueAt])
@@ -459,6 +468,11 @@ model Conversation {
   @@map("conversations")
 }
 
+enum CallType {
+  VOICE
+  VIDEO
+}
+
 model Message {
   id             String       @id @default(cuid())
   conversationId String
@@ -469,6 +483,9 @@ model Message {
   fromStudio     Boolean      @default(false)
   /// May be empty when the message is only attachments.
   body           String       @default("")
+  /// Set when this message is a call invitation (the call button in the chat).
+  callType       CallType?
+  callUrl        String?
   createdAt      DateTime     @default(now())
 
   attachments FileAsset[]
@@ -634,4 +651,21 @@ model Payout {
 
   @@index([currency, status])
   @@map("payouts")
+}
+
+/// Victor's review of a client after a completed order (shown on the client's profile).
+model ClientReview {
+  id        String   @id @default(cuid())
+  orderId   String   @unique
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  clientId  String
+  client    User     @relation("ClientReviews", fields: [clientId], references: [id], onDelete: Cascade)
+  /// 1 to 5 stars.
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId, createdAt])
+  @@map("client_reviews")
 }

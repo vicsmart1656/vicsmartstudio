@@ -669,7 +669,7 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-4 rounded-md border border-outline-variant bg-surface-container-lowest p-5 sm:p-6">
+    <section className="flex flex-col gap-4 rounded-lg border border-white/80 glass p-5 sm:p-6">
       <header className="flex flex-col gap-1">
         <h2 className="type-title-lg text-on-surface">{title}</h2>
         {description && <p className="type-body-sm text-on-surface-variant">{description}</p>}
@@ -697,7 +697,7 @@ function ListCard({
 }) {
   const n = index + 1;
   return (
-    <li className="flex flex-col gap-3 rounded-md border border-outline-variant bg-surface-container-lowest p-4">
+    <li className="flex flex-col gap-3 rounded-lg border border-white/80 glass p-4">
       <div className="flex items-center justify-between gap-2">
         <span className="type-label-md text-on-surface-variant capitalize">
           {noun} {n}

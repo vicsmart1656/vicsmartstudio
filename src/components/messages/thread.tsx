@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Loader2, Paperclip, Send } from "lucide-react";
+import { Loader2, Paperclip, Phone, Send, Video } from "lucide-react";
 import { FileLink, UploadChip } from "@/components/files/file-chip";
 import { useUploads } from "@/components/files/use-uploads";
 import { refreshUnread } from "@/components/layout/unread-store";
@@ -22,10 +22,13 @@ import { OfferDialog, type OfferComposer } from "./offer-dialog";
 export type { ThreadMessage };
 
 type SendResult = { message?: ThreadMessage; error?: string };
+type Presence = { lastSeenAt: string | null; timeZone: string | null };
 type PollResult = {
   messages: ThreadMessage[];
   offers: { messageId: string; offer: OfferView }[];
+  presence?: Presence;
 };
+const ONLINE_MS = 2 * 60_000;
 
 const POLL_MS = 4000;
 const URL_RE = /(https?:\/\/[^\s<]+[^\s<.,;:!?)\]"'])/g;
@@ -45,6 +48,10 @@ export function Thread({
   uploadTarget,
   offerActions,
   offerComposer,
+  startCall,
+  callsReady = false,
+  callSetupHref,
+  presence: initialPresence,
 }: {
   initial: ThreadMessage[];
   viewer: "client" | "studio";
@@ -58,11 +65,20 @@ export function Thread({
   offerActions?: OfferActions;
   /** Studio side: the "Create offer" button and form. */
   offerComposer?: OfferComposer;
+  /** Call buttons: post a Google Meet call card. */
+  startCall?: (kind: "VOICE" | "VIDEO") => Promise<SendResult>;
+  /** False until the studio has saved a Meet link. */
+  callsReady?: boolean;
+  /** Studio only: where to add the Meet link when calls aren't set up. */
+  callSetupHref?: string;
+  /** The other person's last-seen time and time zone (header status). */
+  presence?: Presence;
 }) {
   const uploads = useUploads("message", uploadTarget);
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [messages, setMessages] = useState(initial);
+  const [presence, setPresence] = useState(initialPresence);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
@@ -104,6 +120,7 @@ export function Thread({
           const fresh = await poll(latest.current, offersSeen.current);
           merge(fresh.messages);
           for (const u of fresh.offers) updateOffer(u.messageId, u.offer);
+          if (fresh.presence) setPresence(fresh.presence);
           // Polling marks the thread read: update the top-bar badge.
           if (fresh.messages.length) void refreshUnread();
         } catch {
@@ -147,6 +164,31 @@ export function Thread({
     }
   }
 
+  const [calling, setCalling] = useState<"VOICE" | "VIDEO" | null>(null);
+  async function call(kind: "VOICE" | "VIDEO") {
+    if (!startCall || calling) return;
+    // Open the tab during the click so pop-up blockers allow it; point it at Meet once ready.
+    const tab = callsReady ? window.open("about:blank", "_blank") : null;
+    setCalling(kind);
+    setError(undefined);
+    try {
+      const res = await startCall(kind);
+      if (res.message?.call) {
+        stick.current = true;
+        merge([res.message]);
+        if (tab) tab.location.href = res.message.call.url;
+      } else {
+        tab?.close();
+        setError(res.error ?? "Couldn't start the call.");
+      }
+    } catch {
+      tab?.close();
+      setError("Couldn't start the call. Check your connection and try again.");
+    } finally {
+      setCalling(null);
+    }
+  }
+
   // Dates and times use the reader's time zone, so they render after hydration.
   const mounted = useSyncExternalStore(
     noop,
@@ -172,13 +214,50 @@ export function Thread({
         uploads.add(e.dataTransfer.files);
       }}
       className={cn(
-        "relative flex h-[calc(100dvh-15rem)] min-h-[440px] flex-col overflow-hidden rounded-md border bg-surface-container-lowest",
-        dragging ? "border-primary ring-2 ring-primary/30" : "border-outline-variant",
+        "relative flex h-[calc(100dvh-15rem)] min-h-[440px] flex-col overflow-hidden rounded-lg border",
+        dragging
+          ? "border-primary bg-surface-container-lowest ring-2 ring-primary/30"
+          : "border-white/80 glass",
       )}
     >
       {dragging && (
         <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-primary-container/40 type-title-md text-primary">
           Drop files to attach
+        </div>
+      )}
+      {startCall && (
+        <div className="flex items-center gap-3 border-b border-outline-variant/70 px-4 py-2.5 sm:px-6">
+          <PresenceHeader name={otherName} presence={presence} mounted={mounted} />
+          {!callsReady && callSetupHref && (
+            <a
+              href={callSetupHref}
+              className="hidden type-label-md text-primary hover:underline sm:inline"
+            >
+              Set up calls
+            </a>
+          )}
+          {(["VOICE", "VIDEO"] as const).map((kind) => {
+            const Icon = kind === "VOICE" ? Phone : Video;
+            const label =
+              kind === "VOICE" ? `Voice call with ${otherName}` : `Video call with ${otherName}`;
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => void call(kind)}
+                disabled={calling !== null}
+                aria-label={label}
+                title={callsReady ? label : "Calls aren't set up yet"}
+                className="grid size-10 place-items-center rounded-full border border-outline-variant bg-surface-container-lowest text-primary focus-ring transition-colors hover:bg-primary hover:text-on-primary disabled:opacity-60"
+              >
+                {calling === kind ? (
+                  <Loader2 aria-hidden className="size-5 animate-spin" />
+                ) : (
+                  <Icon aria-hidden className="size-5" />
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
       <div
@@ -206,6 +285,19 @@ export function Thread({
               {day}
             </p>
           );
+          if (m.call)
+            return (
+              <Fragment key={m.id}>
+                {dayChip}
+                <CallCard
+                  call={m.call}
+                  own={own}
+                  otherName={otherName}
+                  time={mounted ? timeLabel(m.createdAt) : "\u00a0"}
+                  dateTime={m.createdAt}
+                />
+              </Fragment>
+            );
           if (m.offer)
             return (
               <Fragment key={m.id}>
@@ -428,4 +520,161 @@ function dayLabel(iso: string) {
 
 function timeLabel(iso: string) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+/** A call invitation in the chat: who called, and a button to join on Google Meet. */
+function CallCard({
+  call,
+  own,
+  otherName,
+  time,
+  dateTime,
+}: {
+  call: { type: "VOICE" | "VIDEO"; url: string };
+  own: boolean;
+  otherName: string;
+  time: string;
+  dateTime: string;
+}) {
+  const video = call.type === "VIDEO";
+  const Icon = video ? Video : Phone;
+  return (
+    <div className={cn("flex w-full max-w-sm flex-col gap-1", own ? "self-end" : "self-start")}>
+      <div className="flex flex-col gap-3 rounded-lg border border-primary/25 bg-surface-container-lowest p-4 shadow-sm">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary">
+            <Icon aria-hidden className="size-5" />
+          </span>
+          <div className="flex min-w-0 flex-col">
+            <span className="type-title-md text-on-surface">
+              {video ? "Video call" : "Voice call"}
+            </span>
+            <span className="type-body-sm text-on-surface-variant">
+              {own ? "You started a call" : `${otherName} started a call`} · Google Meet
+            </span>
+          </div>
+        </div>
+        {!video && (
+          <p className="type-body-sm text-on-surface-variant">
+            Voice only: turn your camera off when Meet opens.
+          </p>
+        )}
+        <a
+          href={call.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex h-10 items-center justify-center gap-2 rounded-base bg-primary px-4 type-label-lg text-on-primary focus-ring hover:bg-primary-hover"
+        >
+          <Icon aria-hidden className="size-4" />
+          Join call
+        </a>
+      </div>
+      <time
+        dateTime={dateTime}
+        className={cn("type-body-sm text-on-surface-variant", own && "text-right")}
+      >
+        {time}
+      </time>
+    </div>
+  );
+}
+
+/** Name, online dot or "last seen", and the other person's local time. */
+function PresenceHeader({
+  name,
+  presence,
+  mounted,
+}: {
+  name: string;
+  presence?: Presence;
+  mounted: boolean;
+}) {
+  // Re-render every 30 s so "online", "last seen" and the clock stay current.
+  const now = useSyncExternalStore(subscribeMinute, nowSnapshot, () => 0);
+  const seen = presence?.lastSeenAt ? new Date(presence.lastSeenAt).getTime() : null;
+  const online = mounted && seen !== null && now - seen < ONLINE_MS;
+  const status = !mounted
+    ? "\u00a0"
+    : online
+      ? "Online"
+      : seen
+        ? `Last seen ${lastSeenLabel(seen, now)}`
+        : "Offline";
+  const local = mounted && presence?.timeZone ? localTime(presence.timeZone, now) : null;
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-3">
+      <span className="relative shrink-0">
+        <span
+          aria-hidden
+          className="grid size-9 place-items-center rounded-full bg-deep-navy text-xs font-semibold text-white"
+        >
+          {name.charAt(0).toUpperCase()}
+        </span>
+        <span
+          aria-hidden
+          className={cn(
+            "absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-surface-container-lowest",
+            online ? "bg-success" : "bg-outline",
+          )}
+        />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate type-title-md text-on-surface">{name}</span>
+        <span className="truncate type-body-sm text-on-surface-variant">
+          <span className={cn(online && "font-semibold text-success")}>{status}</span>
+          {local && <span> · Local time {local}</span>}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+let minuteListeners = 0;
+let minuteTimer: ReturnType<typeof setInterval> | undefined;
+let minuteNow = Date.now();
+const minuteSubs = new Set<() => void>();
+function subscribeMinute(cb: () => void) {
+  minuteSubs.add(cb);
+  minuteListeners += 1;
+  minuteTimer ??= setInterval(() => {
+    minuteNow = Date.now();
+    minuteSubs.forEach((l) => l());
+  }, 30_000);
+  return () => {
+    minuteSubs.delete(cb);
+    minuteListeners -= 1;
+    if (!minuteListeners && minuteTimer) {
+      clearInterval(minuteTimer);
+      minuteTimer = undefined;
+    }
+  };
+}
+function nowSnapshot() {
+  // Refresh when first read after a quiet period, so "now" is never stale on mount.
+  if (!minuteTimer) minuteNow = Date.now();
+  return minuteNow;
+}
+
+function lastSeenLabel(seen: number, now: number) {
+  const mins = Math.max(1, Math.round((now - seen) / 60_000));
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const date = new Date(seen);
+  const days = Math.round(hours / 24);
+  if (days === 1)
+    return `yesterday at ${new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date)}`;
+  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(date);
+}
+
+function localTime(timeZone: string, now: number) {
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone,
+    }).format(new Date(now));
+  } catch {
+    return null;
+  }
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { CallError, startCall, type CallKind } from "@/lib/calls";
 import { db } from "@/lib/db";
 import { FileError } from "@/lib/files";
 import {
@@ -17,6 +18,7 @@ import {
   threadMessages,
   toThread,
 } from "@/lib/messages";
+import { presenceOf } from "@/lib/presence";
 import { requireAdmin } from "@/lib/session";
 
 async function clientThread(clientId: string) {
@@ -61,12 +63,13 @@ export async function pollStudioMessages(
   const convo = await findConversation(clientId);
   if (!convo) return { messages: [], offers: [] };
   const since = validDate(after);
-  const [messages, offers] = await Promise.all([
+  const [messages, offers, presence] = await Promise.all([
     threadMessages(convo.id, since ? { after: since } : {}),
     offerUpdates(convo.id, validDate(offersAfter) ?? new Date(0)),
+    presenceOf(clientId),
   ]);
   if (messages.some((m) => !m.fromStudio)) await markRead(convo.id, "studio");
-  return { messages, offers };
+  return { messages, offers, presence };
 }
 
 export type OfferFormState = { error?: string; fieldErrors?: Record<string, string> };
@@ -99,4 +102,23 @@ export async function withdrawStudioOffer(offerId: string) {
 function validDate(iso: string | null) {
   const d = iso ? new Date(iso) : null;
   return d && !isNaN(+d) ? d : undefined;
+}
+
+/** Call button: post a Google Meet call card and let the client know. */
+export async function startStudioCall(clientId: string, kind: CallKind) {
+  const { user } = await requireAdmin();
+  const convo = await clientThread(clientId);
+  if (!convo) return { error: "This client no longer exists." };
+  try {
+    const message = await startCall({
+      conversationId: convo.id,
+      sender: { id: user.id, name: user.name, role: "ADMIN" },
+      kind,
+    });
+    return { message };
+  } catch (err) {
+    if (err instanceof CallError) return { error: err.message };
+    console.error("[call]", err);
+    return { error: "Couldn't start the call. Please try again." };
+  }
 }

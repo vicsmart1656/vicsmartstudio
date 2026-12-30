@@ -363,7 +363,7 @@ function Stat({
   action?: React.ReactNode;
 }) {
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-outline-variant bg-surface-container-lowest p-5">
+    <li className="flex flex-col gap-2 rounded-lg border border-white/80 glass p-5">
       <div className="flex items-center justify-between gap-2">
         <span className="type-label-lg text-on-surface-variant">{label}</span>
         <Icon aria-hidden className="size-5 text-primary" />

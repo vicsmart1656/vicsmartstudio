@@ -583,3 +583,55 @@ model CustomOffer {
   @@index([clientId, status])
   @@map("custom_offers")
 }
+
+// ────────────────────────────────────────────────────────────────── Earnings
+
+enum PayoutProvider {
+  PAYONEER
+  RAENEST
+  BANK
+  OTHER
+}
+
+enum PayoutStatus {
+  /// Withdrawal started; the amount is held back from the available balance.
+  PENDING
+  /// Money arrived in Victor's account.
+  SUCCESSFUL
+  /// Didn't go through; the amount is available again.
+  CANCELLED
+}
+
+/// Where Victor withdraws to. Only a label is kept (e.g. "USD account ••4821"), never full account details.
+model PayoutMethod {
+  id        String         @id @default(cuid())
+  provider  PayoutProvider
+  label     String
+  isDefault Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  payouts   Payout[]
+
+  @@map("payout_methods")
+}
+
+/// A withdrawal Victor made from his earnings, tracked by hand (money moves outside the app).
+model Payout {
+  id          String         @id @default(cuid())
+  methodId    String?
+  method      PayoutMethod?  @relation(fields: [methodId], references: [id], onDelete: SetNull)
+  /// Method at the time, kept even if the method is removed later.
+  provider    PayoutProvider
+  methodLabel String
+  amountCents Int
+  currency    String         @db.Char(3)
+  status      PayoutStatus   @default(PENDING)
+  reference   String?
+  note        String?
+  createdById String
+  settledAt   DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([currency, status])
+  @@map("payouts")
+}

@@ -1,12 +1,27 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, LayoutGrid, MessageSquare, ShoppingBag } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Eye,
+  MessageSquareReply,
+  MousePointerClick,
+  ShoppingBag,
+  TrendingUp,
+} from "lucide-react";
+import { OrderStatusBadge } from "@/components/orders/status-badge";
+import { cn } from "@/lib/cn";
 import { db } from "@/lib/db";
+import { earnedThisMonth, earningCurrencies } from "@/lib/earnings";
+import { formatDate, formatMoney } from "@/lib/format";
 import { unreadCounts } from "@/lib/notifications";
+import { ACTIVE_STATUSES } from "@/lib/order-status";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Admin Dashboard" };
+
+const DAY = 86_400_000;
 
 export default function AdminDashboardPage() {
   return (
@@ -18,70 +33,354 @@ export default function AdminDashboardPage() {
 
 async function Dashboard() {
   const { user } = await requireAdmin();
-  const [counts, orderCounts, unread] = await Promise.all([
-    db.service.groupBy({ by: ["status"], _count: true }),
-    db.order.groupBy({ by: ["status"], _count: true }),
-    unreadCounts(user),
-  ]);
-  const count = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
-  const orders = (...s: string[]) =>
-    orderCounts.filter((c) => s.includes(c.status)).reduce((n, c) => n + c._count, 0);
-  const cards = [
-    {
-      href: "/admin/orders",
-      icon: ShoppingBag,
-      title: "Orders",
-      line: `${orders("IN_PROGRESS", "REVISION_REQUESTED", "NEEDS_INFORMATION")} to deliver · ${orders("AWAITING_APPROVAL")} with clients · ${orders("COMPLETED")} completed`,
-    },
-    {
-      href: "/admin/messages",
-      icon: MessageSquare,
-      title: "Messages",
-      line: unread.messages
-        ? `${unread.messages} ${unread.messages === 1 ? "conversation" : "conversations"} waiting for a reply`
-        : "All caught up",
-    },
-    {
-      href: "/admin/services",
-      icon: LayoutGrid,
-      title: "Services",
-      line: `${count("ACTIVE")} active · ${count("DRAFT")} draft · ${count("PAUSED")} paused`,
-    },
-  ];
+  const [currency] = await earningCurrencies();
+  const [month, active, activeRows, threads, unreadNow, rate, traffic, services] =
+    await Promise.all([
+      earnedThisMonth(currency),
+      db.order.aggregate({
+        where: { paymentStatus: "PAID", currency, status: { in: ACTIVE_STATUSES } },
+        _sum: { priceCents: true },
+        _count: true,
+      }),
+      db.order.findMany({
+        where: { status: { in: ACTIVE_STATUSES } },
+        orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
+        take: 50,
+        include: { client: { select: { name: true } }, service: { select: { title: true } } },
+      }),
+      recentThreads(),
+      unreadCounts(user),
+      responseRate(),
+      db.service.aggregate({ _sum: { viewCount: true, clickCount: true } }),
+      db.service.groupBy({ by: ["status"], _count: true }),
+    ]);
+  const totalActive = await db.order.count({ where: { status: { in: ACTIVE_STATUSES } } });
+  // Work Victor has to do comes first (soonest due), then orders waiting on clients.
+  const activeList = activeRows
+    .toSorted(
+      (a, b) => Number(a.status === "AWAITING_APPROVAL") - Number(b.status === "AWAITING_APPROVAL"),
+    )
+    .slice(0, 5);
+  const money = (c: number) => formatMoney(c, currency);
+  const monthName = new Intl.DateTimeFormat("en-GB", { month: "long" }).format(new Date());
+  const views = traffic._sum.viewCount ?? 0;
+  const clicks = traffic._sum.clickCount ?? 0;
+  const svc = (s: string) => services.find((x) => x.status === s)?._count ?? 0;
+  const now = requestTime();
 
   return (
     <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="type-headline-md text-on-surface">
-          Welcome back, {user.name.split(" ")[0]}
-        </h1>
-        <p className="type-body-md text-on-surface-variant">
-          Messages and earnings will appear here as those parts of the studio go live.
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="type-headline-md text-on-surface">
+            Welcome back, {user.name.split(" ")[0]}
+          </h1>
+          <p className="type-body-md text-on-surface-variant">
+            {totalActive
+              ? `${totalActive} active ${totalActive === 1 ? "order" : "orders"} · ${unreadNow.messages} unread ${unreadNow.messages === 1 ? "conversation" : "conversations"}`
+              : "No active orders right now."}
+          </p>
+        </div>
+        <p className="type-body-sm text-on-surface-variant">
+          Services: {svc("ACTIVE")} active · {svc("DRAFT")} draft · {svc("PAUSED")} paused ·{" "}
+          <Link href="/admin/services" className="text-primary hover:underline">
+            Manage
+          </Link>
         </p>
       </header>
 
-      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {cards.map(({ href, icon: Icon, title, line }) => (
-          <li key={href}>
-            <Link
-              href={href}
-              className="group flex items-center gap-4 rounded-md border border-outline-variant bg-surface-container-lowest p-5 focus-ring transition-colors hover:border-primary"
-            >
-              <span className="grid size-11 place-items-center rounded-md bg-primary-container/40 text-primary">
-                <Icon aria-hidden className="size-5" />
-              </span>
-              <span className="flex flex-1 flex-col">
-                <span className="type-title-md text-on-surface">{title}</span>
-                <span className="type-body-sm text-on-surface-variant">{line}</span>
-              </span>
-              <ArrowRight
-                aria-hidden
-                className="size-5 text-on-surface-variant transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-              />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <section aria-labelledby="perf" className="flex flex-col gap-3">
+        <h2 id="perf" className="type-title-lg text-on-surface">
+          Track your performance
+        </h2>
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          <Metric
+            icon={TrendingUp}
+            label={`Earned in ${monthName}`}
+            value={money(month.cents)}
+            note={`${month.orders} completed`}
+            href="/admin/earnings"
+          />
+          <Metric
+            icon={ShoppingBag}
+            label="Active orders total"
+            value={money(active._sum.priceCents ?? 0)}
+            note={`${active._count} paid ${active._count === 1 ? "order" : "orders"}`}
+            href="/admin/orders"
+          />
+          <Metric
+            icon={MessageSquareReply}
+            label="Response rate"
+            value={rate.total ? `${Math.round((rate.answered / rate.total) * 100)}%` : "–"}
+            note={rate.total ? "Replied within 24h, last 30 days" : "No client messages in 30 days"}
+            href="/admin/messages"
+          />
+          <Metric
+            icon={MousePointerClick}
+            label="Service clicks"
+            value={clicks.toLocaleString("en-US")}
+            note={views ? `${((clicks / views) * 100).toFixed(1)}% of views` : "All time"}
+            href="/admin/services"
+          />
+          <Metric
+            icon={Eye}
+            label="Service views"
+            value={compact(views)}
+            note="All time"
+            href="/admin/services"
+          />
+        </ul>
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]">
+        <Panel title="Active orders" href="/admin/orders" linkLabel="Manage all orders">
+          {activeList.length === 0 ? (
+            <Empty>New paid orders will show up here.</Empty>
+          ) : (
+            <ul className="divide-y divide-outline-variant">
+              {activeList.map((o) => {
+                const late = o.dueAt && o.dueAt.getTime() < now;
+                const toDeliver = o.status !== "AWAITING_APPROVAL";
+                return (
+                  <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="type-label-md font-mono text-on-surface-variant">
+                          #{o.orderCode}
+                        </span>
+                        <OrderStatusBadge status={o.status} />
+                      </div>
+                      <span className="truncate type-title-md text-on-surface">
+                        {o.service.title}
+                      </span>
+                      <span
+                        className={cn(
+                          "flex items-center gap-1 type-body-sm",
+                          late && toDeliver ? "text-error" : "text-on-surface-variant",
+                        )}
+                      >
+                        {late && toDeliver && <AlertTriangle aria-hidden className="size-3.5" />}
+                        {o.client.name}
+                        {o.dueAt &&
+                          ` · ${late && toDeliver ? "Overdue since" : "Due"} ${formatDate(o.dueAt)}`}
+                      </span>
+                    </div>
+                    <span className="type-title-md font-mono text-on-surface tabular-nums">
+                      {formatMoney(o.priceCents, o.currency)}
+                    </span>
+                    <Link
+                      href={`/admin/orders/${o.id}`}
+                      className={cn(
+                        "rounded-base px-3 py-1.5 type-label-lg focus-ring",
+                        toDeliver
+                          ? "bg-primary text-on-primary hover:bg-primary-hover"
+                          : "border border-outline text-on-surface hover:bg-surface-container-low",
+                      )}
+                    >
+                      {toDeliver ? "Deliver work" : "View order"}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title="Respond to clients" href="/admin/messages" linkLabel="Open messages">
+          {threads.length === 0 ? (
+            <Empty>When clients message you, the latest conversations appear here.</Empty>
+          ) : (
+            <ul className="divide-y divide-outline-variant">
+              {threads.map((t) => (
+                <li key={t.id}>
+                  <Link
+                    href={`/admin/messages/${t.clientId}`}
+                    className="flex flex-col gap-1 px-5 py-3.5 focus-ring transition-colors hover:bg-surface-container-low focus-visible:-outline-offset-2"
+                  >
+                    <span className="flex items-center gap-2">
+                      {t.unread && (
+                        <span aria-hidden className="size-2 shrink-0 rounded-full bg-primary" />
+                      )}
+                      <span
+                        className={cn(
+                          "truncate type-title-md",
+                          t.unread ? "text-on-surface" : "text-on-surface-variant",
+                        )}
+                      >
+                        {t.name}
+                        {t.unread && <span className="sr-only"> (unread)</span>}
+                      </span>
+                      <span className="ml-auto shrink-0 type-body-sm text-on-surface-variant">
+                        {ago(t.at, now)}
+                      </span>
+                    </span>
+                    <span className="line-clamp-2 type-body-sm text-on-surface-variant">
+                      {t.preview}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
     </div>
   );
+}
+
+/* ---------------------------------------------------------------- Data */
+
+/** The time this request is rendered (a server component renders once per request). */
+const requestTime = () => Date.now();
+
+async function recentThreads() {
+  const threads = await db.conversation.findMany({
+    where: { messages: { some: {} } },
+    orderBy: { lastMessageAt: "desc" },
+    take: 5,
+    include: {
+      client: { select: { name: true } },
+      messages: { orderBy: { createdAt: "desc" }, take: 1, include: { offer: true } },
+    },
+  });
+  const list = await Promise.all(
+    threads.map(async (t) => {
+      const unread = await db.message.count({
+        where: {
+          conversationId: t.id,
+          fromStudio: false,
+          ...(t.studioLastReadAt && { createdAt: { gt: t.studioLastReadAt } }),
+        },
+      });
+      const m = t.messages[0];
+      const preview = m.offer
+        ? `${m.fromStudio ? "You sent" : "Offer:"} a custom offer: ${m.offer.title}`
+        : m.body
+          ? `${m.fromStudio ? "You: " : ""}${m.body}`
+          : `${m.fromStudio ? "You sent" : "Sent"} an attachment`;
+      return {
+        id: t.id,
+        clientId: t.clientId,
+        name: t.client.name,
+        at: m.createdAt,
+        preview,
+        unread: unread > 0,
+      };
+    }),
+  );
+  return list;
+}
+
+/**
+ * Share of client "turns" in the last 30 days that got a studio reply within 24 hours.
+ * A turn starts with a client message the studio hasn't answered yet; turns younger
+ * than 24 hours that are still waiting aren't counted against the rate.
+ */
+async function responseRate() {
+  const since = new Date(Date.now() - 30 * DAY);
+  const messages = await db.message.findMany({
+    where: { createdAt: { gte: since } },
+    orderBy: [{ conversationId: "asc" }, { createdAt: "asc" }],
+    select: { conversationId: true, fromStudio: true, createdAt: true },
+  });
+  let total = 0;
+  let answered = 0;
+  let open: { convo: string; at: number } | null = null;
+  const close = (replyAt: number | null) => {
+    if (!open) return;
+    if (replyAt !== null) {
+      total += 1;
+      if (replyAt - open.at <= DAY) answered += 1;
+    } else if (Date.now() - open.at > DAY) total += 1;
+    open = null;
+  };
+  for (const m of messages) {
+    if (open && open.convo !== m.conversationId) close(null);
+    if (!m.fromStudio && !open) open = { convo: m.conversationId, at: m.createdAt.getTime() };
+    else if (m.fromStudio && open) close(m.createdAt.getTime());
+  }
+  close(null);
+  return { total, answered };
+}
+
+/* ------------------------------------------------------------------ UI */
+
+function Metric({
+  icon: Icon,
+  label,
+  value,
+  note,
+  href,
+}: {
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  label: string;
+  value: string;
+  note: string;
+  href: string;
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="flex h-full flex-col gap-1.5 rounded-md border border-outline-variant bg-surface-container-lowest p-4 focus-ring transition-colors hover:border-primary"
+      >
+        <span className="flex items-center justify-between gap-2 type-label-md text-on-surface-variant">
+          {label}
+          <Icon aria-hidden className="size-4 shrink-0 text-primary" />
+        </span>
+        <span className="type-headline-sm font-mono text-on-surface tabular-nums">{value}</span>
+        <span className="type-body-sm text-on-surface-variant">{note}</span>
+      </Link>
+    </li>
+  );
+}
+
+function Panel({
+  title,
+  href,
+  linkLabel,
+  children,
+}: {
+  title: string;
+  href: string;
+  linkLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex flex-col overflow-hidden rounded-md border border-outline-variant bg-surface-container-lowest">
+      <header className="flex items-center justify-between gap-3 border-b border-outline-variant px-5 py-4">
+        <h2 className="type-title-lg text-on-surface">{title}</h2>
+        <Link
+          href={href}
+          className="flex items-center gap-1 type-label-lg text-primary hover:underline"
+        >
+          {linkLabel}
+          <ArrowRight aria-hidden className="size-4" />
+        </Link>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="px-5 py-8 text-center type-body-md text-on-surface-variant">{children}</p>;
+}
+
+function compact(n: number) {
+  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(
+    n,
+  );
+}
+
+function ago(date: Date, now: number) {
+  const mins = Math.round((now - date.getTime()) / 60_000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  return formatDate(date);
 }

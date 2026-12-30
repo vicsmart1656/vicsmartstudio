@@ -294,7 +294,7 @@ export function FilterTabs<T extends string>({
   hrefFor,
   label,
 }: {
-  tabs: { key: T; label: string; count: number }[];
+  tabs: { key: T; label: string; count?: number }[];
   active: T;
   hrefFor: (key: T) => string;
   label: string;
@@ -314,16 +314,18 @@ export function FilterTabs<T extends string>({
           )}
         >
           {t.label}
-          <span
-            className={cn(
-              "grid min-w-5 place-items-center rounded-full px-1.5 type-label-sm tabular-nums",
-              t.key === active
-                ? "bg-primary text-on-primary"
-                : "bg-surface-container-high text-on-surface-variant",
-            )}
-          >
-            {t.count}
-          </span>
+          {t.count !== undefined && (
+            <span
+              className={cn(
+                "grid min-w-5 place-items-center rounded-full px-1.5 type-label-sm tabular-nums",
+                t.key === active
+                  ? "bg-primary text-on-primary"
+                  : "bg-surface-container-high text-on-surface-variant",
+              )}
+            >
+              {t.count}
+            </span>
+          )}
         </Link>
       ))}
     </nav>

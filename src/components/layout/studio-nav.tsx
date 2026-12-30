@@ -13,6 +13,7 @@ const studioLinks: NavLink[] = [
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/messages", label: "Messages", badge: "messages" },
   { href: "/admin/services", label: "Services" },
+  { href: "/admin/earnings", label: "Earnings" },
 ];
 
 const portalLinks: NavLink[] = [

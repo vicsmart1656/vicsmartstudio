@@ -9,7 +9,7 @@ import { db } from "./db";
 import { emailTemplates, sendEmail } from "./email";
 
 /** Current Terms/Privacy version recorded at signup (PRD §6.1). Bump when the policies change. */
-export const TERMS_VERSION = "2026-12-draft";
+export const TERMS_VERSION = "2026-12-30";
 
 const googleConfigured = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 

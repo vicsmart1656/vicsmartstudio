@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Mail, MessageSquare } from "lucide-react";
+import { ChevronLeft, MessageSquare } from "lucide-react";
 import { ProfileHero, ReviewList } from "@/components/clients/profile-parts";
 import { Card, OrderList } from "@/components/orders/order-parts";
 import { ButtonLink } from "@/components/ui/button";
@@ -61,13 +61,6 @@ async function Client({ params }: Pick<PageProps<"/admin/clients/[clientId]">, "
             >
               Message
             </ButtonLink>
-            <ButtonLink
-              href={`mailto:${data.user.email}`}
-              className="border border-white/40 bg-white/10 text-white hover:bg-white/20"
-              leadingIcon={<Mail aria-hidden className="size-4" />}
-            >
-              Email
-            </ButtonLink>
           </div>
         }
       />
@@ -106,10 +99,6 @@ async function Client({ params }: Pick<PageProps<"/admin/clients/[clientId]">, "
                   ? spent.map((s) => formatMoney(s._sum.priceCents ?? 0, s.currency)).join(" + ")
                   : "–"}
               </dd>
-            </div>
-            <div className="col-span-2 flex flex-col gap-0.5">
-              <dt className="text-on-surface-variant">Email</dt>
-              <dd className="break-all text-on-surface">{data.user.email}</dd>
             </div>
           </dl>
         </Card>

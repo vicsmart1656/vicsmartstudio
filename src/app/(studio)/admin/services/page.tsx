@@ -1,16 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { ExternalLink, Plus } from "lucide-react";
-import { ServiceIcon } from "@/components/services/service-icon";
+import { ExternalLink, Image as ImageIcon, Plus } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
-import { STATUSES } from "@/lib/service-schema";
 import { deliveryLabel } from "@/lib/services";
 import { requireAdmin } from "@/lib/session";
-import { services as serviceContent } from "@/content/site";
 
 export const metadata: Metadata = { title: "Services · Studio" };
 
@@ -18,9 +15,10 @@ const statusLabel = {
   ACTIVE: "Active",
   DRAFT: "Draft",
   PAUSED: "Paused",
-  ARCHIVED: "Archived",
 } as const;
-type Status = (typeof STATUSES)[number];
+type Status = keyof typeof statusLabel;
+/** The tabs, in order. Archived services have no tab. */
+const STATUSES = Object.keys(statusLabel) as Status[];
 
 export default function AdminServicesPage({ searchParams }: PageProps<"/admin/services">) {
   return (
@@ -118,7 +116,7 @@ async function ServiceTable({
           No {statusLabel[tab].toLowerCase()} services.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-white/80 glass">
+        <div className="relative overflow-x-auto rounded-lg border border-white/80 glass">
           <table className="w-full min-w-[720px] text-left">
             <thead className="border-b border-outline-variant bg-surface-container-low">
               <tr className="type-label-md text-on-surface-variant uppercase">
@@ -145,12 +143,11 @@ async function ServiceTable({
                   (m, p) => (!m || p.priceCents < m.priceCents ? p : m),
                   null,
                 );
-                const icon = serviceContent.find((c) => c.slug === s.slug)?.icon ?? "editing";
                 return (
                   <tr key={s.id} className="group hover:bg-surface-container-low">
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <span className="grid h-10 w-16 shrink-0 place-items-center overflow-hidden rounded-sm border border-outline-variant bg-surface-container-low text-primary">
+                        <span className="grid h-10 w-16 shrink-0 place-items-center overflow-hidden rounded-sm border border-outline-variant bg-[linear-gradient(135deg,var(--color-surface-container-high),var(--color-surface-container-low))] text-on-surface-variant/60">
                           {thumb(s.media[0]) ? (
                             // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail of an uploaded file
                             <img
@@ -159,7 +156,12 @@ async function ServiceTable({
                               className="size-full object-cover"
                             />
                           ) : (
-                            <ServiceIcon name={icon} className="size-4.5" />
+                            <ImageIcon
+                              role="img"
+                              aria-label="No gig image yet"
+                              className="size-4.5"
+                              strokeWidth={1.5}
+                            />
                           )}
                         </span>
                         <div className="flex min-w-0 flex-col">

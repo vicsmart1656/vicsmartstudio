@@ -57,6 +57,9 @@ model User {
   timeZone            String?
   /// Studio only: the Google Meet link the call buttons in Messages share.
   meetingUrl          String?
+  /// Studio only: naira per US dollar. USD prices are charged in NGN at this rate (Paystack is NGN-only).
+  ngnPerUsd           Int?
+  ngnRateUpdatedAt    DateTime?
   /// Client asked for their account to be deleted; the studio handles it by hand.
   deletionRequestedAt DateTime?
 

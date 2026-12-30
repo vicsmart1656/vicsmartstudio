@@ -67,7 +67,7 @@ export async function acceptClientOffer(
   try {
     return { url: await openCheckout(orderId) };
   } catch (err) {
-    if (!(err instanceof Error && err.message === "PAYMENTS_DISABLED"))
+    if (!(err instanceof Error && ["PAYMENTS_DISABLED", "RATE_MISSING"].includes(err.message)))
       console.error("[offer checkout]", err);
     // The order exists; its page explains what happens next and offers a retry.
     return { url: `/portal/orders/${orderId}?checkout=error` };

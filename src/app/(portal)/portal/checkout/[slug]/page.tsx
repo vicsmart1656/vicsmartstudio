@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, ChevronLeft, Clock, RefreshCw, ShieldCheck } from "lucide-react";
 import { db } from "@/lib/db";
+import { chargeFor, RateMissingError } from "@/lib/exchange";
 import { formatMoney } from "@/lib/format";
 import { deliveryLabel, packageLabel } from "@/lib/services";
 import { requireClient } from "@/lib/session";
@@ -44,6 +45,18 @@ async function Checkout({
   const monthly = service.billing === "MONTHLY";
   const price = formatMoney(pkg.priceCents, pkg.currency);
   const mode = paymentsMode();
+  // What Paystack will actually charge (naira at Victor's rate for USD prices).
+  const charge =
+    mode === "paystack"
+      ? await chargeFor(pkg.priceCents, pkg.currency).catch((e) => {
+          if (e instanceof RateMissingError) return null;
+          throw e;
+        })
+      : null;
+  const charged =
+    charge && charge.currency !== pkg.currency.toUpperCase()
+      ? formatMoney(charge.amount, charge.currency)
+      : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -110,6 +123,12 @@ async function Checkout({
               <dt className="type-title-md text-on-surface">Total{monthly && " (first month)"}</dt>
               <dd className="type-headline-sm text-on-surface tabular-nums">{price}</dd>
             </dl>
+            {charged && (
+              <p className="-mt-2 text-right type-body-sm text-on-surface-variant">
+                You&apos;ll pay <strong className="text-on-surface">{charged}</strong> in naira on
+                Paystack (₦{charge!.ngnPerUsd!.toLocaleString("en-US")} = $1).
+              </p>
+            )}
             <p className="flex items-start gap-2 type-body-sm text-on-surface-variant">
               <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
               {mode === "paystack"

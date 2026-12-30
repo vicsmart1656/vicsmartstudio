@@ -4,6 +4,8 @@ export function formatMoney(cents: number, currency = "USD", locale = "en-US") {
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
+    // "₦155,000" rather than "NGN 155,000"; "$" stays "$".
+    currencyDisplay: "narrowSymbol",
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: whole ? 0 : 2,
   }).format(cents / 100);

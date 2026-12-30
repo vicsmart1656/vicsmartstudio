@@ -96,7 +96,7 @@ export async function startCheckout(
   try {
     url = await openCheckout(order.id);
   } catch (err) {
-    if (err instanceof Error && err.message === "PAYMENTS_DISABLED") {
+    if (err instanceof Error && ["PAYMENTS_DISABLED", "RATE_MISSING"].includes(err.message)) {
       return {
         error:
           "Online payments aren't switched on yet. Your order is saved; Victor will be in touch.",

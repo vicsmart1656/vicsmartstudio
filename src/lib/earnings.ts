@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { formatMoney } from "@/lib/format";
 import { ACTIVE_STATUSES } from "@/lib/order-status";
 
 /*
@@ -135,17 +136,21 @@ export async function earningsHistory(
   limit: number,
 ): Promise<{ rows: HistoryRow[]; more: boolean }> {
   const payments = await db.payment.findMany({
-    where: { status: "PAID", currency, order: PAID },
+    // Filter on the order's currency: USD orders are charged in naira.
+    where: { status: "PAID", order: { ...PAID, currency } },
     orderBy: { updatedAt: "desc" },
     take: 2000,
     select: {
       id: true,
       updatedAt: true,
       amountCents: true,
+      currency: true,
       order: {
         select: {
           id: true,
           orderCode: true,
+          priceCents: true,
+          currency: true,
           status: true,
           client: { select: { name: true } },
           service: { select: { title: true } },
@@ -161,10 +166,13 @@ export async function earningsHistory(
       id: p.id,
       date: p.updatedAt,
       title: `Order ${p.order.orderCode} · ${p.order.service.title}`,
-      detail: p.order.client.name,
+      detail:
+        p.currency === p.order.currency
+          ? p.order.client.name
+          : `${p.order.client.name} · paid ${formatMoney(p.amountCents, p.currency)}`,
       href: `/admin/orders/${p.order.id}`,
       status: p.order.status === "COMPLETED" ? "SUCCESSFUL" : "PENDING",
-      cents: p.amountCents,
+      cents: p.order.priceCents,
     }))
     .filter((r) =>
       filter === "all"

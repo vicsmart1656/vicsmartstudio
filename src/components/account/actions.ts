@@ -17,6 +17,7 @@ import { audit, auth } from "@/lib/auth";
 import { normalizeMeetLink } from "@/lib/calls";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { db } from "@/lib/db";
+import { RATE_MAX, RATE_MIN } from "@/lib/exchange";
 import { emailTemplates, sendEmail } from "@/lib/email";
 import { notifyStudio } from "@/lib/notifications";
 import { SERVICES_TAG } from "@/lib/services";
@@ -487,5 +488,41 @@ export async function saveMeetingLink(
     message: link
       ? "Saved. The call buttons in Messages now open this meeting."
       : "Calls switched off.",
+  };
+}
+
+/** Studio: naira per US dollar, used to charge USD prices through Paystack (NGN only). */
+export async function saveNairaRate(
+  raw: string,
+): Promise<
+  { ok: true; message: string; value: string } | { ok: false; error: string; errors?: FieldErrors }
+> {
+  const session = await account();
+  if (!session || session.user.role !== "ADMIN") return signedOut as { ok: false; error: string };
+  const text = String(raw ?? "")
+    .trim()
+    .replace(/[,\s₦]/g, "");
+  const rate = /^\d+$/.test(text) ? Number(text) : NaN;
+  if (!(rate >= RATE_MIN && rate <= RATE_MAX)) {
+    return {
+      ok: false,
+      error: "Check the rate.",
+      errors: {
+        ngnPerUsd: `Enter how many naira make one dollar, as a whole number between ${RATE_MIN.toLocaleString("en-US")} and ${RATE_MAX.toLocaleString("en-US")}.`,
+      },
+    };
+  }
+  await db.user.update({
+    where: { id: session.user.id },
+    data: { ngnPerUsd: rate, ngnRateUpdatedAt: new Date() },
+  });
+  await audit(session.user.id, "payments.rate_updated", "User", session.user.id, {
+    ngnPerUsd: rate,
+  });
+  refresh();
+  return {
+    ok: true,
+    value: String(rate),
+    message: `Saved. New checkouts charge ₦${rate.toLocaleString("en-US")} per $1.`,
   };
 }

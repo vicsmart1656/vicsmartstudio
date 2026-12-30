@@ -6,12 +6,14 @@ import { BackupCodes } from "@/components/account/backup-codes";
 import { EmailPreferences, type PreferenceCopy } from "@/components/account/email-preferences";
 import { ProfileForm } from "@/components/account/profile-form";
 import { MeetingLinkForm } from "@/components/account/meeting-link-form";
+import { NairaRateForm } from "@/components/account/naira-rate-form";
 import { Pill, SettingsSection } from "@/components/account/section";
 import { SessionsList } from "@/components/account/sessions-list";
 import { activeSessions } from "@/lib/account";
 import { authConfig } from "@/lib/auth";
 import { COUNTRIES } from "@/lib/countries";
 import { db } from "@/lib/db";
+import { formatDate } from "@/lib/format";
 import { paymentsMode } from "@/lib/paystack";
 import { requireAdmin } from "@/lib/session";
 import { storageDriver } from "@/lib/storage";
@@ -61,6 +63,8 @@ async function Settings() {
         emailOffers: true,
         country: true,
         meetingUrl: true,
+        ngnPerUsd: true,
+        ngnRateUpdatedAt: true,
       },
     }),
     activeSessions(user.id, session.id),
@@ -93,6 +97,15 @@ async function Settings() {
         badge={prefs.meetingUrl ? <Pill tone="success">On</Pill> : <Pill>Off</Pill>}
       >
         <MeetingLinkForm initial={prefs.meetingUrl ?? ""} />
+      </SettingsSection>
+
+      <SettingsSection
+        id="payments"
+        title="Payments"
+        description={`Your Paystack account is paid in naira, so clients pay the naira amount for your USD prices at this rate. Update it when the rate moves.${prefs.ngnRateUpdatedAt ? ` Last updated ${formatDate(prefs.ngnRateUpdatedAt)}.` : ""}`}
+        badge={prefs.ngnPerUsd ? <Pill tone="success">Set</Pill> : <Pill>Not set</Pill>}
+      >
+        <NairaRateForm initial={prefs.ngnPerUsd ? String(prefs.ngnPerUsd) : ""} />
       </SettingsSection>
 
       <SettingsSection
@@ -154,7 +167,9 @@ function Integrations() {
       ok: payments === "paystack",
       state:
         payments === "paystack"
-          ? "Connected"
+          ? process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_test_")
+            ? "Connected in test mode: no real money moves"
+            : "Connected"
           : payments === "simulated"
             ? "Test mode: simulated checkout (development only)"
             : "Not connected: checkout is turned off",

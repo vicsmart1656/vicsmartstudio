@@ -3,6 +3,7 @@ import { randomInt } from "node:crypto";
 import { audit } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { attachable, FileError } from "@/lib/files";
+import { chargeFor } from "@/lib/exchange";
 import { formatMoney } from "@/lib/format";
 import { notify, notifyStudio } from "@/lib/notifications";
 import type { OrderSnapshot, OrderStatus } from "@/lib/order-status";
@@ -37,6 +38,17 @@ export function dueDateFrom(start: Date, value: number, unit: "HOURS" | "DAYS" |
 /* ------------------------------------------------------------- Checkout */
 
 /**
+ * Paystack rejects reserved domains such as the seeded demo accounts'
+ * "@vicsmart.test". With a test key only, swap those for an example.com
+ * address so the demo accounts can try the real test checkout.
+ */
+function paystackEmail(email: string) {
+  const testKey = process.env.PAYSTACK_SECRET_KEY?.startsWith("sk_test_");
+  if (testKey && /\.test$/i.test(email)) return `${email.split("@")[0]}@example.com`;
+  return email;
+}
+
+/**
  * Open a payment for an order and return where to send the client.
  * Paystack: its hosted payment page. Dev without a key: the simulated page.
  */
@@ -68,29 +80,36 @@ export async function openCheckout(orderId: string): Promise<string> {
   // Our own reference, saved before the client leaves, so every callback and
   // webhook can be matched to this payment.
   const reference = `vs_${order.orderCode}_${Date.now().toString(36)}`;
+  // Paystack settles in naira: USD prices are charged at Victor's rate.
+  const charge = await chargeFor(order.priceCents, order.currency);
   await db.payment.create({
     data: {
       orderId: order.id,
       provider: "PAYSTACK",
       providerRef: reference,
-      amountCents: order.priceCents,
-      currency: order.currency,
+      amountCents: charge.amount,
+      currency: charge.currency,
     },
   });
   const tx = await initializeTransaction({
-    email: order.client.email,
-    amount: order.priceCents,
-    currency: order.currency,
+    email: paystackEmail(order.client.email),
+    amount: charge.amount,
+    currency: charge.currency,
     reference,
     callbackUrl: siteUrl(`/portal/orders/${order.id}?checkout=return`),
     cancelUrl: siteUrl(`/portal/orders/${order.id}?checkout=cancelled`),
     metadata: {
       orderId: order.id,
       orderCode: order.orderCode,
+      price: formatMoney(order.priceCents, order.currency),
+      ...(charge.ngnPerUsd ? { ngnPerUsd: String(charge.ngnPerUsd) } : {}),
       item: `${order.service.title}${snapshot.packageTitle ? ` · ${snapshot.packageTitle}` : ""}`,
     },
   });
-  await event(order.id, null, "checkout.started", { provider: "paystack" });
+  await event(order.id, null, "checkout.started", {
+    provider: "paystack",
+    charged: formatMoney(charge.amount, charge.currency),
+  });
   return tx.authorization_url;
 }
 
@@ -115,7 +134,8 @@ export async function confirmPaystackPayment(reference: string) {
 
 /**
  * Record a successful payment. Idempotent: webhooks retry, and the return
- * page may confirm the same payment too. Amount and currency must match the order.
+ * page may confirm the same payment too. Amount and currency must match what
+ * we asked Paystack to charge (the order's price, converted to naira if it's in USD).
  */
 export async function markPaymentSucceeded(input: {
   providerRef: string;
@@ -132,8 +152,8 @@ export async function markPaymentSucceeded(input: {
     if (!payment) return { kind: "unknown" as const };
     if (payment.status === "PAID") return { kind: "duplicate" as const };
     if (
-      input.amountCents !== payment.order.priceCents ||
-      input.currency.toUpperCase() !== payment.order.currency.toUpperCase()
+      input.amountCents !== payment.amountCents ||
+      input.currency.toUpperCase() !== payment.currency.toUpperCase()
     ) {
       await tx.payment.update({ where: { id: payment.id }, data: { status: "FAILED" } });
       return { kind: "mismatch" as const, orderId: payment.orderId };
